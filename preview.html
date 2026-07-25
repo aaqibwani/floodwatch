@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FloodWatch Jammu & Kashmir live river monitoring dashboard">
+  <meta name="theme-color" content="#07111f">
+  <title>FloodWatch J&K | Flood Monitoring Dashboard</title>
+  <link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 48"><path d="M20 2C15 12 5 23 5 32a15 15 0 0 0 30 0C35 23 25 12 20 2Z" fill="url(#drop)"/><path d="M12 32c2.2 5.4 7.2 7.6 12.8 5.2" fill="none" stroke="#dff5ff" stroke-width="2.5" stroke-linecap="round"/><defs><linearGradient id="drop" x1="8" y1="5" x2="31" y2="43"><stop stop-color="#67ddff"/><stop offset="1" stop-color="#1e5fff"/></linearGradient></defs></svg>
+        </div>
+        <div class="brand-copy"><strong>FloodWatch</strong><span>Jammu & Kashmir</span></div>
+        <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close navigation">x</button>
+      </div>
+
+      <nav class="primary-nav" aria-label="Primary navigation">
+        <button class="nav-item active" data-scroll="overview"><span class="nav-icon">⌂</span><b>Overview</b></button>
+        <button class="nav-item" data-scroll="mapCard"><span class="nav-icon">◇</span><b>Live Map</b></button>
+        <button class="nav-item" data-scroll="stationList"><span class="nav-icon">≋</span><b>Stations</b></button>
+        <button class="nav-item" data-scroll="latestAlerts"><span class="nav-icon">△</span><b>Alerts</b><i id="navAlertCount" class="nav-count hidden">0</i></button>
+        <button class="nav-item" data-scroll="rainfallCard"><span class="nav-icon">☁</span><b>Rainfall</b></button>
+        <button class="nav-item" data-scroll="releaseCard"><span class="nav-icon">♒</span><b>Releases</b></button>
+        <button class="nav-item" data-scroll="stationList"><span class="nav-icon">□</span><b>Reports</b></button>
+        <button class="nav-item" data-scroll="safetyCard"><span class="nav-icon">◇</span><b>Safety & Tips</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span class="nav-icon">⌂</span><b>Shelters</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span class="nav-icon">◉</span><b>Contacts</b></button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <section class="system-card">
+        <div class="system-card-title"><b>System Status</b><span>⌄</span></div>
+        <div class="system-ok"><i></i><span id="systemStatusText">Connecting to live source</span></div>
+        <svg class="system-spark" viewBox="0 0 180 42" aria-hidden="true"><path d="M0 31 L12 29 L23 32 L34 21 L45 30 L57 25 L68 31 L79 18 L90 26 L102 12 L113 29 L124 20 L136 23 L147 15 L158 25 L169 18 L180 22" fill="none" stroke="#24d47d" stroke-width="2"/></svg>
+      </section>
+
+      <div class="sidebar-meta">
+        <span>Last Updated</span><strong id="sidebarUpdated">Waiting for data</strong>
+        <span>Data Source</span><strong id="sidebarSource">J&K Flood Early Warning System</strong>
+        <a id="learnMoreLink" href="#stationList">Learn More <span>›</span></a>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" aria-label="Open navigation">☰</button>
+        <div class="page-heading">
+          <h1>Flood Monitoring Dashboard</h1>
+          <p>Real-time river levels, rainfall and flood situation across J&K</p>
+        </div>
+        <div class="topbar-tools">
+          <label class="region-select"><span class="sr-only">Region</span><select aria-label="Selected region"><option>Jammu & Kashmir</option></select></label>
+          <div class="weather-chip" aria-label="Interface status"><span class="weather-symbol">◒</span><div><b>Live</b><small>Monitoring feed</small></div></div>
+          <button class="top-icon" id="refreshButton" title="Refresh data"><span id="refreshGlyph">↻</span><i id="refreshCountdown">03:00</i></button>
+          <button class="top-icon notification-button" title="Active alerts"><span>♢</span><i id="headerAlertCount">0</i></button>
+          <div class="profile-chip"><span class="avatar">FW</span><div><b>Public View</b><small>Live dashboard</small></div><span>⌄</span></div>
+        </div>
+      </header>
+
+      <div class="source-banner hidden" id="sourceBanner" role="status"></div>
+
+      <section class="dashboard-grid" id="overview">
+        <div class="overview-column">
+          <section class="metric-grid" id="metricGrid" aria-label="Flood monitoring summary">
+            <article class="metric-card loading"></article>
+            <article class="metric-card loading"></article>
+            <article class="metric-card loading"></article>
+            <article class="metric-card loading"></article>
+          </section>
+
+          <section class="panel map-panel" id="mapCard">
+            <div class="map-tabs">
+              <div class="segmented-control" role="tablist" aria-label="Map display">
+                <button class="active" type="button">River Map</button>
+                <button type="button" id="districtViewButton">District View</button>
+              </div>
+              <button class="filter-button" id="filterToggle"><span>≡</span> Filters</button>
+            </div>
+            <div class="filter-drawer hidden" id="filterDrawer">
+              <label>District<select id="districtFilter"><option value="all">All districts</option></select></label>
+              <label>Condition<select id="statusFilter"><option value="all">All conditions</option><option value="normal">Normal</option><option value="warning">Be careful</option><option value="danger">High risk</option><option value="extreme">Very high risk</option><option value="no-data">No data</option></select></label>
+              <label>Search<input id="mapSearch" type="search" placeholder="Station or river"></label>
+              <button id="resetFilters">Reset</button>
+            </div>
+            <div class="vector-map" id="map" aria-label="Interactive map of river monitoring stations">
+              <svg class="map-art" viewBox="0 0 960 540" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b2237"/><stop offset="1" stop-color="#071728"/></linearGradient>
+                  <radialGradient id="ridge" cx="50%" cy="50%" r="50%"><stop stop-color="#20384d" stop-opacity=".78"/><stop offset="1" stop-color="#0a1b2c" stop-opacity="0"/></radialGradient>
+                  <filter id="softGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                </defs>
+                <rect width="960" height="540" fill="url(#mapBg)"/>
+                <g opacity=".72">
+                  <ellipse cx="185" cy="90" rx="230" ry="120" fill="url(#ridge)"/>
+                  <ellipse cx="715" cy="125" rx="270" ry="135" fill="url(#ridge)"/>
+                  <ellipse cx="520" cy="410" rx="360" ry="145" fill="url(#ridge)"/>
+                </g>
+                <g class="terrain-lines" fill="none">
+                  <path d="M-50 92 C90 20 180 38 315 118 S550 183 720 72 S950 90 1010 35"/>
+                  <path d="M-20 142 C105 76 205 82 330 152 S575 214 745 106 S930 118 1000 88"/>
+                  <path d="M-30 405 C120 310 275 345 405 432 S675 488 820 364 S955 348 1010 310"/>
+                  <path d="M120 540 C205 423 335 382 458 431 S686 480 862 386"/>
+                  <path d="M680 -20 C735 95 795 152 910 195"/>
+                </g>
+                <g class="district-lines" fill="none">
+                  <path d="M235 40 C285 110 245 178 318 230 S430 320 365 424"/>
+                  <path d="M512 18 C480 120 530 202 486 286 S507 414 575 522"/>
+                  <path d="M750 30 C690 100 704 190 660 252 S690 395 780 495"/>
+                  <path d="M80 264 C220 240 310 280 420 248 S650 215 865 265"/>
+                </g>
+                <g class="river-network" fill="none" filter="url(#softGlow)">
+                  <path d="M116 127 C230 148 298 190 365 228 C424 261 480 257 540 290 C615 331 676 331 802 415"/>
+                  <path d="M270 105 C310 149 338 182 365 228"/>
+                  <path d="M404 84 C400 145 393 190 365 228"/>
+                  <path d="M548 116 C518 190 511 238 540 290"/>
+                  <path d="M690 155 C622 218 596 250 540 290"/>
+                  <path d="M250 338 C342 322 430 312 540 290"/>
+                  <path d="M553 290 C596 376 640 408 680 486"/>
+                  <path d="M365 228 C328 274 305 316 250 338"/>
+                </g>
+                <g class="map-place-labels">
+                  <text x="86" y="96">Kupwara</text><text x="162" y="174">Baramulla</text><text x="316" y="122">Bandipora</text><text x="463" y="173">Ganderbal</text><text x="390" y="242">Srinagar</text><text x="370" y="294">Pulwama</text><text x="518" y="347">Anantnag</text><text x="610" y="410">Kulgam</text><text x="722" y="446">Kishtwar</text><text x="158" y="400">Rajouri</text><text x="82" y="497">Jammu</text>
+                </g>
+              </svg>
+              <div class="map-controls" aria-hidden="true"><button>+</button><button>−</button><button>◎</button></div>
+              <div class="map-legend" id="mapLegend"><b>Legend</b><span><i class="dot normal"></i>Normal</span><span><i class="dot warning"></i>Be careful</span><span><i class="dot danger"></i>High risk</span><span><i class="dot extreme"></i>Very high risk</span><span><i class="dot no-data"></i>No data</span></div>
+              <div class="station-marker-layer" id="stationMarkerLayer"></div>
+              <button class="view-all-button" id="viewAllStations">View All Stations <span>›</span></button>
+            </div>
+          </section>
+
+          <section class="insight-grid">
+            <article class="panel insight-card" id="rainfallCard">
+              <div class="insight-heading"><span>Rainfall (24 Hours)</span><button data-scroll="rainfallCard">•••</button></div>
+              <div class="rainfall-primary"><span class="rain-icon">☂</span><div><strong id="rainfallPrimary">—</strong><small id="rainfallPrimaryName">Latest reporting station</small></div></div>
+              <div class="mini-bars" id="miniRainBars" aria-label="Rainfall observations"></div>
+              <button class="text-link" id="rainfallMore">View Rainfall Data <span>›</span></button>
+            </article>
+
+            <article class="panel insight-card" id="releaseCard">
+              <div class="insight-heading"><span>Reservoir Releases</span><button>•••</button></div>
+              <div class="release-summary"><strong>Source adapter not connected</strong><small>River gauges are live; reservoir-release data requires an additional official feed.</small></div>
+              <div class="release-row"><span class="release-icon">♒</span><div><b>Baglihar Dam</b><small>Awaiting verified feed</small></div><strong>—</strong></div>
+              <div class="release-row"><span class="release-icon">♒</span><div><b>Salal Dam</b><small>Awaiting verified feed</small></div><strong>—</strong></div>
+              <button class="text-link">Data integration status <span>›</span></button>
+            </article>
+
+            <article class="panel insight-card" id="latestAlerts">
+              <div class="insight-heading"><span>Latest Alerts</span><button>•••</button></div>
+              <div class="alert-list" id="alertList"><div class="empty-message">Loading river conditions…</div></div>
+              <button class="text-link" id="viewAllAlerts">View All Alerts <span>›</span></button>
+            </article>
+
+            <article class="panel insight-card" id="helpCard">
+              <div class="insight-heading"><span>Helpful Links</span><button>•••</button></div>
+              <button class="help-link green"><span>⌂</span>Nearby Shelters</button>
+              <button class="help-link blue"><span>☎</span>Emergency Contacts</button>
+              <button class="help-link purple"><span>▤</span>Official Bulletins</button>
+              <div class="emergency-strip">In case of emergency, call <strong>112</strong></div>
+            </article>
+          </section>
+
+          <section class="panel condition-panel" id="safetyCard">
+            <div class="condition-intro">
+              <h2>How is your area today?</h2>
+              <p>Check river levels and stay safe.</p>
+              <div class="valley-art" aria-hidden="true">
+                <span class="mountain-a"></span><span class="mountain-b"></span><span class="valley-river"></span><i class="home-one">⌂</i><i class="home-two">⌂</i>
+              </div>
+            </div>
+            <div class="condition-tile normal"><span>✓</span><div><b>Normal</b><small>Safe to carry on</small><strong id="normalCount">0 Stations</strong></div></div>
+            <div class="condition-tile warning"><span>!</span><div><b>Be Careful</b><small>Be alert, stay informed</small><strong id="warningCount">0 Stations</strong></div></div>
+            <div class="condition-tile danger"><span>▲</span><div><b>High Risk</b><small>Take precautions</small><strong id="dangerCount">0 Stations</strong></div></div>
+            <div class="condition-tile extreme"><span>♒</span><div><b>Very High Risk</b><small>Take action</small><strong id="extremeCount">0 Stations</strong></div></div>
+          </section>
+
+          <section class="panel stations-panel" id="stationList">
+            <div class="panel-heading-row"><div><h2>River Stations</h2><p>Live observations sorted by current risk.</p></div><label class="station-search"><span>⌕</span><input id="stationSearch" type="search" placeholder="Search a station, district or river"></label></div>
+            <div class="station-table-wrap"><table><thead><tr><th>Station</th><th>District</th><th>River</th><th>Level</th><th>Condition</th><th>Observed</th></tr></thead><tbody id="stationTableBody"><tr><td colspan="6">Loading stations…</td></tr></tbody></table></div>
+          </section>
+        </div>
+
+        <aside class="station-column">
+          <section class="panel station-detail-panel" id="stationPanel">
+            <div class="station-header">
+              <div><h2 id="stationName">Select a river station</h2><p id="stationUpdated">Waiting for live data</p></div>
+              <div class="station-header-actions"><span class="risk-badge no-data" id="riskBadge">No data</span><button class="icon-button" id="followStation" title="Follow station">☆</button><button class="icon-button" title="More options">•••</button></div>
+            </div>
+
+            <div class="station-content">
+              <div class="level-river-grid">
+                <div class="current-reading">
+                  <span>Current Water Level</span>
+                  <strong id="currentLevel"><span>—</span><small></small></strong>
+                  <b id="trendText">Waiting for readings</b>
+                  <small id="gaugeContext">Official gauge value</small>
+                </div>
+
+                <div class="riverbed-visual" id="riverbedVisual" aria-label="Animated river cross-section with warning, danger and highest-flood markings">
+                  <svg class="riverbed-svg" viewBox="0 0 620 355" preserveAspectRatio="none" role="img" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6a27a"/><stop offset="1" stop-color="#6f4e36"/></linearGradient>
+                      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66dcff"/><stop offset=".45" stop-color="#1c8de8"/><stop offset="1" stop-color="#084997"/></linearGradient>
+                      <clipPath id="channelClip"><path d="M0 0 H620 V70 C545 70 525 100 495 166 C464 234 408 296 310 308 C212 296 156 234 125 166 C95 100 75 70 0 70 Z"/></clipPath>
+                      <filter id="waterGlow"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    </defs>
+                    <rect width="620" height="355" fill="#0b1b2d"/>
+                    <path fill="url(#soil)" fill-rule="evenodd" d="M0 0 H620 V355 H0 Z M0 0 H620 V70 C545 70 525 100 495 166 C464 234 408 296 310 308 C212 296 156 234 125 166 C95 100 75 70 0 70 Z"/>
+                    <path d="M0 70 C75 70 95 100 125 166 C156 234 212 296 310 308 C408 296 464 234 495 166 C525 100 545 70 620 70" fill="none" stroke="#e0c5a6" stroke-width="6"/>
+                    <path d="M24 82 C88 82 102 120 128 178" fill="none" stroke="rgba(73,46,29,.32)" stroke-width="3"/><path d="M596 82 C532 82 518 120 492 178" fill="none" stroke="rgba(73,46,29,.32)" stroke-width="3"/>
+                    <g clip-path="url(#channelClip)" filter="url(#waterGlow)">
+                      <path id="waterBody" class="water-body" d="M0 308 Q78 300 155 308 T310 308 T465 308 T620 308 L620 355 L0 355 Z" fill="url(#water)"/>
+                      <path id="waveBack" class="wave-line back" d="M0 313 Q35 306 70 313 T140 313 T210 313 T280 313 T350 313 T420 313 T490 313 T560 313 T630 313"/>
+                      <path id="waveFront" class="wave-line" d="M0 308 Q35 300 70 308 T140 308 T210 308 T280 308 T350 308 T420 308 T490 308 T560 308 T630 308"/>
+                      <circle class="foam" cx="225" cy="310" r="3"/><circle class="foam" cx="350" cy="306" r="2.5"/><circle class="foam" cx="430" cy="309" r="3.5"/>
+                    </g>
+                  </svg>
+                  <div class="river-scale"><span id="riverMax">—</span><span id="riverMidHigh">—</span><span id="riverMidLow">—</span><span id="riverMin">—</span></div>
+                  <div class="threshold-line hfl" id="hflLine"><span>Highest Flood Level</span><b id="hflLabel">—</b></div>
+                  <div class="threshold-line danger" id="dangerLine"><span>Danger Level</span><b id="dangerLabel">—</b></div>
+                  <div class="threshold-line warning" id="warningLine"><span>Warning Level</span><b id="warningLabel">—</b></div>
+                  <div class="current-level-tag" id="currentLevelTag">—</div>
+                </div>
+              </div>
+
+              <div class="advisory-card" id="advisoryCard"><span class="advisory-icon">!</span><div><b>Advisory</b><p id="advisoryText">Select a station to see safety guidance.</p></div></div>
+
+              <div class="detail-tabs" role="tablist"><button class="active" data-tab="trend">Trend</button><button data-tab="forecast">Forecast</button><button data-tab="history">History</button><button data-tab="info">Info</button></div>
+
+              <div class="tab-panel active" data-panel="trend">
+                <div class="chart-heading"><div><b>Water Level Trend</b><span>Recent observations</span></div><span class="movement-pill" id="movementPill">—</span></div>
+                <div class="trend-chart" id="trendChart"><div class="chart-placeholder">Select a station to load its recent trend.</div></div>
+              </div>
+              <div class="tab-panel" data-panel="forecast"><div class="empty-tab"><span>◌</span><b>Forecast feed not connected</b><p>This MVP does not fabricate forecasts. Connect CWC or Google Flood Forecasting data here.</p></div></div>
+              <div class="tab-panel" data-panel="history"><div class="history-list" id="historyList"><div class="empty-message">No station selected.</div></div></div>
+              <div class="tab-panel" data-panel="info"><div class="source-info" id="sourceInfo"><p>Official station metadata will appear here.</p></div></div>
+
+              <div class="station-details">
+                <div class="detail-title"><b>Station Details</b><a id="officialSourceLink" href="#" target="_blank" rel="noopener">Official source ↗</a></div>
+                <dl>
+                  <div><dt>District</dt><dd id="detailDistrict">—</dd></div><div><dt>Longitude</dt><dd id="detailLongitude">—</dd></div>
+                  <div><dt>River</dt><dd id="detailRiver">—</dd></div><div><dt>Latitude</dt><dd id="detailLatitude">—</dd></div>
+                  <div><dt>Gauge zero</dt><dd id="detailGaugeZero">—</dd></div><div><dt>Official status</dt><dd id="detailOfficialStatus">—</dd></div>
+                </dl>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel important-panel">
+            <h3>Important Information</h3>
+            <div class="important-grid">
+              <article><span class="blue">♒</span><p>Stay away from riverbanks and low-lying areas</p></article>
+              <article><span class="yellow">!</span><p>Do not cross rivers or flooded roads</p></article>
+              <article><span class="green">◎</span><p>Follow official updates and instructions</p></article>
+              <article><span class="purple">▤</span><p>Report hazards to local authorities</p></article>
+            </div>
+          </section>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <div class="mobile-overlay" id="mobileOverlay"></div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <script>
+const __DASHBOARD__ = {"stations": [{"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "reduced_level_m": 1590.826, "gauge_value": 19.77, "gauge_unit": "ft", "observed_at": "2026-07-24T21:00:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1"}, {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "reduced_level_m": 1587.774, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:02:00+05:30", "official_status": "Danger Level", "status": "danger", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2"}, {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "reduced_level_m": 1585.758, "gauge_value": 18.89, "gauge_unit": "ft", "observed_at": "2026-07-24T21:04:00+05:30", "official_status": "Warning Level (Flood Declaration)", "status": "warning", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3"}, {"id": "4", "name": "Asham", "district": "Bandipora", "river": "Jhelum", "latitude": 34.3385, "longitude": 74.588, "reduced_level_m": 1580.136, "gauge_value": 12.74, "gauge_unit": "ft", "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=4"}, {"id": "5", "name": "Wular", "district": "Bandipora", "river": "Wular Lake / Jhelum", "latitude": 34.338, "longitude": 74.595, "reduced_level_m": 1576.1, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=5"}, {"id": "6", "name": "Vishow Nallah (Khudwani)", "district": "Kulgam", "river": "Vishow Nallah", "latitude": 33.71, "longitude": 75.11, "reduced_level_m": 1593.501, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:59:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=6"}, {"id": "7", "name": "Rambiyara Nallah (Wachi)", "district": "Shopian", "river": "Rambiyara Nallah", "latitude": 33.79, "longitude": 75.06, "reduced_level_m": 1591.24, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=7"}, {"id": "8", "name": "Lidder Nallah (Batkoot)", "district": "Anantnag", "river": "Lidder Nallah", "latitude": 34.01, "longitude": 75.33, "reduced_level_m": 1955.706, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:04:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=8"}, {"id": "14", "name": "Romshi Nallah (Aglar)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.86, "longitude": 74.93, "reduced_level_m": 1867.251, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:03:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=14"}, {"id": "15", "name": "Aru Nallah(Pahalgam)", "district": "Anantnag", "river": "Aru Nallah", "latitude": 34.016, "longitude": 75.316, "reduced_level_m": 2138.955, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T19:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=15"}, {"id": "16", "name": "Sheshnag Nallah(Betab valley)", "district": "Anantnag", "river": "Sheshnag Nallah", "latitude": 34.001, "longitude": 75.311, "reduced_level_m": 2392.118, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=16"}, {"id": "17", "name": "Romshi Nallah (Pohu)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.91, "longitude": 74.85, "reduced_level_m": 1589.237, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=17"}, {"id": "18", "name": "Aripal Nallah (Pastuna)", "district": "Pulwama", "river": "Aripal Nallah", "latitude": 33.946, "longitude": 75.08, "reduced_level_m": 1818.171, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=18"}, {"id": "19", "name": "Doodganga Nallah (Brenwar)", "district": "Budgam", "river": "Doodganga Nallah", "latitude": 33.8, "longitude": 74.68, "reduced_level_m": 1989.42, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=19"}, {"id": "20", "name": "Dachigam Nallah", "district": "Srinagar", "river": "Dachigam Nallah", "latitude": 34.136, "longitude": 74.991, "reduced_level_m": 1597.446, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=20"}, {"id": "21", "name": "Erin Nallah (Papchan)", "district": "Bandipora", "river": "Erin Nallah", "latitude": 34.429, "longitude": 74.65, "reduced_level_m": 1597.316, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=21"}, {"id": "22", "name": "Madumati Nallah (Sonarwani)", "district": "Bandipora", "river": "Madumati Nallah", "latitude": 34.452, "longitude": 74.61, "reduced_level_m": 1643.686, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T14:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=22"}], "rainfall": [{"name": "Sangam", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 5.0, "24": 14.0}}, {"name": "Ram Munshi Bagh", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 1.0, "24": 1.5}}, {"name": "Asham", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 0.0, "24": 0.0}}, {"name": "Wular", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 0.0, "24": 0.0}}, {"name": "Khudwani", "values_mm": {"1": 0.5, "3": 1.0, "6": 2.0, "12": 2.5, "24": 4.5}}, {"name": "Batkoot", "values_mm": {"1": 0.5, "3": 0.5, "6": 1.0, "12": 8.0, "24": 13.0}}], "bulletins": [{"title": "Update - 24 July 2026, 0630 hrs", "url": "https://kashmirfloodwatch.com/bulletins/update-24-jul-2026.pdf"}, {"title": "Update - 22 July 2026, 1830 hrs", "url": "https://kashmirfloodwatch.com/bulletins/update-22-jul-2026.pdf"}], "source_updated_at": "2026-07-24T21:04:00+05:30", "live": false, "fallback": false, "source_name": "J&K Irrigation & Flood Control Department \u2014 Flood Early Warning System", "source_url": "https://kashmirfloodwatch.com/RiverWatch.aspx", "source_urls": {"river_watch": "https://kashmirfloodwatch.com/RiverWatch.aspx", "rainfall_watch": "https://kashmirfloodwatch.com/RainfallWatchFull.aspx", "alerts": "https://kashmirfloodwatch.com/StationAboveDangerLevel.aspx"}, "source_warnings": [], "retrieved_at": "2026-07-25T00:03:52.924793+05:30", "coverage_note": "Live public gauge network currently covers the Kashmir division. Station coordinates in this MVP are approximate map markers."};
+const __DETAILS__ = {"1": {"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1590.826, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.926358+05:30"}, "2": {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "current_value": 1587.774, "current_unit": "m", "reduced_level_m": 1587.774, "gauge_zero_m": 1582.684, "warning": 1587.184, "danger": 1587.684, "hfl": 1590.334, "threshold_unit": "m", "status": "danger", "history": [{"observed_at": "2026-07-24T16:02:00+05:30", "reduced_level_m": null, "value": 1587.724, "unit": "m"}, {"observed_at": "2026-07-24T17:02:00+05:30", "reduced_level_m": null, "value": 1587.734, "unit": "m"}, {"observed_at": "2026-07-24T18:02:00+05:30", "reduced_level_m": null, "value": 1587.744, "unit": "m"}, {"observed_at": "2026-07-24T19:02:00+05:30", "reduced_level_m": null, "value": 1587.764, "unit": "m"}, {"observed_at": "2026-07-24T20:02:00+05:30", "reduced_level_m": null, "value": 1587.774, "unit": "m"}], "observed_at": "2026-07-24T20:02:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2", "official_status": "Danger Level", "trend_1h": 0.01, "trend_3h": 0.04, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.927074+05:30"}, "3": {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "current_value": 18.89, "current_unit": "ft", "reduced_level_m": 1585.758, "gauge_zero_m": 1580.0, "warning": 18.0, "danger": 21.0, "hfl": 29.5, "threshold_unit": "ft", "status": "warning", "history": [{"observed_at": "2026-07-24T17:04:00+05:30", "reduced_level_m": 1585.61, "value": 18.41, "unit": "ft"}, {"observed_at": "2026-07-24T18:04:00+05:30", "reduced_level_m": 1585.65, "value": 18.54, "unit": "ft"}, {"observed_at": "2026-07-24T19:04:00+05:30", "reduced_level_m": 1585.69, "value": 18.67, "unit": "ft"}, {"observed_at": "2026-07-24T20:04:00+05:30", "reduced_level_m": 1585.73, "value": 18.8, "unit": "ft"}, {"observed_at": "2026-07-24T21:04:00+05:30", "reduced_level_m": 1585.758, "value": 18.89, "unit": "ft"}], "observed_at": "2026-07-24T21:04:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3", "official_status": "Warning Level (Flood Declaration)", "trend_1h": 0.09, "trend_3h": 0.35, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.927728+05:30"}, "4": {"id": "4", "name": "Asham", "district": "Bandipora", "river": "Jhelum", "latitude": 34.3385, "longitude": 74.588, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1580.136, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=4", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.928427+05:30"}, "5": {"id": "5", "name": "Wular", "district": "Bandipora", "river": "Wular Lake / Jhelum", "latitude": 34.338, "longitude": 74.595, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1576.1, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=5", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.934127+05:30"}, "6": {"id": "6", "name": "Vishow Nallah (Khudwani)", "district": "Kulgam", "river": "Vishow Nallah", "latitude": 33.71, "longitude": 75.11, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1593.501, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=6", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.934930+05:30"}, "7": {"id": "7", "name": "Rambiyara Nallah (Wachi)", "district": "Shopian", "river": "Rambiyara Nallah", "latitude": 33.79, "longitude": 75.06, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1591.24, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=7", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.935646+05:30"}, "8": {"id": "8", "name": "Lidder Nallah (Batkoot)", "district": "Anantnag", "river": "Lidder Nallah", "latitude": 34.01, "longitude": 75.33, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1955.706, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=8", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.936623+05:30"}, "14": {"id": "14", "name": "Romshi Nallah (Aglar)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.86, "longitude": 74.93, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1867.251, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=14", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.937304+05:30"}, "15": {"id": "15", "name": "Aru Nallah(Pahalgam)", "district": "Anantnag", "river": "Aru Nallah", "latitude": 34.016, "longitude": 75.316, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 2138.955, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=15", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.937962+05:30"}, "16": {"id": "16", "name": "Sheshnag Nallah(Betab valley)", "district": "Anantnag", "river": "Sheshnag Nallah", "latitude": 34.001, "longitude": 75.311, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 2392.118, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=16", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.938609+05:30"}, "17": {"id": "17", "name": "Romshi Nallah (Pohu)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.91, "longitude": 74.85, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1589.237, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=17", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.939261+05:30"}, "18": {"id": "18", "name": "Aripal Nallah (Pastuna)", "district": "Pulwama", "river": "Aripal Nallah", "latitude": 33.946, "longitude": 75.08, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1818.171, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=18", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.939974+05:30"}, "19": {"id": "19", "name": "Doodganga Nallah (Brenwar)", "district": "Budgam", "river": "Doodganga Nallah", "latitude": 33.8, "longitude": 74.68, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1989.42, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=19", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.940702+05:30"}, "20": {"id": "20", "name": "Dachigam Nallah", "district": "Srinagar", "river": "Dachigam Nallah", "latitude": 34.136, "longitude": 74.991, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1597.446, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=20", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.941417+05:30"}, "21": {"id": "21", "name": "Erin Nallah (Papchan)", "district": "Bandipora", "river": "Erin Nallah", "latitude": 34.429, "longitude": 74.65, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1597.316, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=21", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.942278+05:30"}, "22": {"id": "22", "name": "Madumati Nallah (Sonarwani)", "district": "Bandipora", "river": "Madumati Nallah", "latitude": 34.452, "longitude": 74.61, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1643.686, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=22", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.942935+05:30"}};
+window.fetch = async function(url){ const u=String(url); let data; if(u.includes('/api/dashboard')) data=__DASHBOARD__; else { const m=u.match(/\/api\/stations\/([^?]+)/); data=m?__DETAILS__[decodeURIComponent(m[1])]:null; } return new Response(JSON.stringify(data||{}),{status:data?200:404,headers:{'Content-Type':'application/json'}}); };
+</script>
+<script src="static/app.js"></script>
+</body>
+</html>
