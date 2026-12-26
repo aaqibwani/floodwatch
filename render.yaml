@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: floodwatch-dashboard
+    runtime: docker
+    autoDeploy: true
+    healthCheckPath: /readyz
+    envVars:
+      - key: APP_VERSION
+        value: 2.1.0
+      - key: DATA_MODE
+        value: live
+      - key: CACHE_TTL_SECONDS
+        value: 180
+      - key: DETAIL_CACHE_TTL_SECONDS
+        value: 300
+      - key: WEATHER_CACHE_TTL_SECONDS
+        value: 600
+      - key: FORECAST_CACHE_TTL_SECONDS
+        value: 900
+      - key: RATE_LIMIT_PER_MINUTE
+        value: 180
+      - key: PRODUCTION_MODE
+        value: true
+      - key: FORCE_HTTPS
+        value: true
+      - key: COOKIE_SECURE
+        value: true
+      - key: TRUSTED_HOSTS
+        sync: false
+      - key: UPSTREAM_TIMEOUT_SECONDS
+        value: 18
+      - key: APP_CONTACT
+        sync: false
+      - key: SECURITY_CONTACT
+        sync: false
+      - key: GOOGLE_FLOOD_API_KEY
+        sync: false
+      - key: GOOGLE_FLOOD_GAUGE_MAP
+        sync: false
+      - key: RESERVOIR_FEED_URL
+        sync: false

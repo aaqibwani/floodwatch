@@ -1,8 +1,10 @@
-#!/usr/bin/env sh
+#!/bin/sh
 set -eu
-if [ -f .env ]; then
-  set -a
-  . ./.env
-  set +a
-fi
-exec python3 app.py
+exec gunicorn \
+  --bind "0.0.0.0:${PORT:-8080}" \
+  --workers "${WEB_CONCURRENCY:-2}" \
+  --threads "${GUNICORN_THREADS:-4}" \
+  --timeout 45 \
+  --access-logfile - \
+  --error-logfile - \
+  app:app

@@ -1,123 +1,831 @@
 from __future__ import annotations
 
 import json
-import mimetypes
+import logging
+import math
 import os
 import re
-from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import statistics
+import threading
+import time
+import uuid
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from typing import Any, Callable
+from urllib.parse import parse_qs, urljoin, urlparse
 
-from floodwatch import FloodWatchClient
+import requests
+from bs4 import BeautifulSoup
+from flask import Flask, Response, g, jsonify, render_template, request
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 ROOT = Path(__file__).resolve().parent
-STATIC_ROOT = ROOT / "static"
-TEMPLATE_ROOT = ROOT / "templates"
-client = FloodWatchClient(ROOT)
+DATA_FILE = ROOT / "data" / "fallback_snapshot.json"
+IST = timezone(timedelta(hours=5, minutes=30))
+RIVER_URL = os.getenv("RIVER_SOURCE_URL", "https://kashmirfloodwatch.com/RiverWatch.aspx")
+DETAIL_URL = os.getenv("RIVER_DETAIL_URL", "https://kashmirfloodwatch.com/DetailsPage.aspx?id={}")
+WEATHER_URL = os.getenv("WEATHER_SOURCE_URL", "https://api.open-meteo.com/v1/forecast")
+GOOGLE_FLOOD_URL = "https://floodforecasting.googleapis.com/v1/gauges:queryGaugeForecasts"
+APP_VERSION = os.getenv("APP_VERSION", "2.1.0")
+
+app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+app.config.update(
+    JSON_SORT_KEYS=False,
+    MAX_CONTENT_LENGTH=64 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true").lower() == "true",
+)
+TRUSTED_HOSTS = {item.strip().lower() for item in os.getenv("TRUSTED_HOSTS", "").split(",") if item.strip()}
+FORCE_HTTPS = os.getenv("FORCE_HTTPS", "false").lower() == "true"
+PRODUCTION_MODE = os.getenv("PRODUCTION_MODE", "true").lower() == "true"
+
+with DATA_FILE.open("r", encoding="utf-8") as handle:
+    FALLBACK: dict[str, Any] = json.load(handle)
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(message)s")
+logger = logging.getLogger("floodwatch")
 
 
-class FloodWatchHandler(BaseHTTPRequestHandler):
-    server_version = "FloodWatchJK/0.1"
+def _session() -> requests.Session:
+    session = requests.Session()
+    retry = Retry(
+        total=2,
+        connect=2,
+        read=2,
+        backoff_factor=0.4,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        raise_on_status=False,
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry, pool_connections=10, pool_maxsize=20))
+    session.headers.update(
+        {
+            "User-Agent": f"FloodWatch/2.0 ({os.getenv('APP_CONTACT', 'operator-not-configured')})",
+            "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
+        }
+    )
+    return session
 
-    def _send_bytes(
-        self,
-        payload: bytes,
-        *,
-        status: HTTPStatus = HTTPStatus.OK,
-        content_type: str = "application/octet-stream",
-        cache_control: str = "no-store",
-    ) -> None:
-        self.send_response(status.value)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", cache_control)
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.end_headers()
-        self.wfile.write(payload)
 
-    def _send_json(self, value: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
-        payload = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        self._send_bytes(payload, status=status, content_type="application/json; charset=utf-8")
+HTTP = _session()
 
-    def _send_error_json(self, status: HTTPStatus, message: str) -> None:
-        self._send_json({"error": message, "status": status.value}, status=status)
 
-    def _serve_file(self, path: Path, *, cache_control: str) -> None:
+class StaleCache:
+    def __init__(self) -> None:
+        self._values: dict[str, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key: str) -> tuple[bool, Any | None]:
+        now = time.time()
+        with self._lock:
+            item = self._values.get(key)
+            if not item:
+                return False, None
+            return item[0] > now, item[1]
+
+    def set(self, key: str, ttl: int, value: Any) -> Any:
+        with self._lock:
+            self._values[key] = (time.time() + ttl, value)
+        return value
+
+    def delete(self, key: str) -> None:
+        with self._lock:
+            self._values.pop(key, None)
+
+    def load(self, key: str, ttl: int, loader: Callable[[], Any], allow_stale: bool = True) -> Any:
+        fresh, value = self.get(key)
+        if fresh:
+            return value
         try:
-            resolved = path.resolve(strict=True)
-        except FileNotFoundError:
-            self._send_error_json(HTTPStatus.NOT_FOUND, "Not found")
-            return
-
-        allowed_roots = (STATIC_ROOT.resolve(), TEMPLATE_ROOT.resolve())
-        if not any(resolved == root or root in resolved.parents for root in allowed_roots):
-            self._send_error_json(HTTPStatus.FORBIDDEN, "Forbidden")
-            return
-
-        content_type, _ = mimetypes.guess_type(resolved.name)
-        self._send_bytes(
-            resolved.read_bytes(),
-            content_type=f"{content_type or 'application/octet-stream'}; charset=utf-8" if (content_type or "").startswith("text/") else content_type or "application/octet-stream",
-            cache_control=cache_control,
-        )
-
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler contract
-        parsed = urlparse(self.path)
-        path = unquote(parsed.path)
-        query = parse_qs(parsed.query)
-        force = query.get("refresh") == ["1"]
-
-        try:
-            if path == "/":
-                self._serve_file(TEMPLATE_ROOT / "index.html", cache_control="no-cache")
-                return
-            if path == "/api/dashboard":
-                self._send_json(client.dashboard(force=force))
-                return
-            if path == "/api/health":
-                self._send_json(client.health())
-                return
-            if path == "/healthz":
-                self._send_json({"status": "ok"})
-                return
-            match = re.fullmatch(r"/api/stations/([0-9A-Za-z_-]+)", path)
-            if match:
-                self._send_json(client.station_detail(match.group(1), force=force))
-                return
-            if path.startswith("/static/"):
-                relative = path.removeprefix("/static/")
-                self._serve_file(STATIC_ROOT / relative, cache_control="public, max-age=300")
-                return
-            self._send_error_json(HTTPStatus.NOT_FOUND, "Not found")
-        except BrokenPipeError:
-            return
-        except Exception as exc:  # noqa: BLE001 - keep API failures structured
-            self._send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
-
-    def log_message(self, format: str, *args: object) -> None:
-        if os.getenv("QUIET_HTTP_LOGS") != "1":
-            super().log_message(format, *args)
+            return self.set(key, ttl, loader())
+        except Exception:
+            if allow_stale and value is not None:
+                stale = json.loads(json.dumps(value))
+                if isinstance(stale, dict):
+                    stale["stale"] = True
+                    stale["live"] = False
+                    stale["fallback"] = True
+                return stale
+            raise
 
 
-def create_server(host: str = "0.0.0.0", port: int = 8080) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), FloodWatchHandler)
+CACHE = StaleCache()
+REQUEST_COUNTS: dict[str, deque[float]] = defaultdict(deque)
+METRICS = defaultdict(int)
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "180"))
 
 
-def main() -> None:
-    port = int(os.getenv("PORT", "8080"))
-    server = create_server(port=port)
-    print(f"FloodWatch J&K MVP listening on http://localhost:{port}")
+def _now() -> datetime:
+    return datetime.now(IST)
+
+
+def _normalise(value: str) -> str:
+    return re.sub(r"\s+", " ", value or "").strip()
+
+
+def _safe_float(value: Any) -> float | None:
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _status_from_text(value: str | None) -> str:
+    """Map an official station label to the public risk state.
+
+    The explicit below-warning check must run before the generic warning check.
+    Otherwise the phrase ``Below Warning Level`` is incorrectly classified as
+    warning, which was the cause of all live markers appearing yellow.
+    """
+    text = _normalise(value or "").lower()
+    if not text:
+        return "no-data"
+    if re.search(r"\bbelow\s+warning\s+level\b", text):
+        return "normal"
+    if "highest flood" in text or "extreme" in text or re.search(r"\bhfl\b", text):
+        return "extreme"
+    if re.search(r"\bdanger\s+level\b", text):
+        return "danger"
+    if re.search(r"\bwarning\s+level\b", text) or "flood declaration" in text:
+        return "warning"
+    return "no-data"
+
+
+def _extract_official_status(text: str) -> str | None:
+    patterns = (
+        r"Below\s+Warning\s+Level",
+        r"Highest\s+Flood\s+Level",
+        r"Danger\s+Level",
+        r"Warning\s+Level(?:\s*\(Flood Declaration\))?",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            return _normalise(match.group(0))
+    return None
+
+
+def _status_from_thresholds(current: float | None, warning: float | None, danger: float | None, hfl: float | None) -> str:
+    if current is None:
+        return "no-data"
+    if hfl is not None and current >= hfl:
+        return "extreme"
+    if danger is not None and current >= danger:
+        return "danger"
+    if warning is not None and current >= warning:
+        return "warning"
+    return "normal"
+
+
+def _thresholds_valid(warning: float | None, danger: float | None, hfl: float | None) -> bool:
+    return all(value is not None for value in (warning, danger, hfl)) and bool(warning < danger < hfl)
+
+
+def _fallback_dashboard(error: str | None = None) -> dict[str, Any]:
+    data = json.loads(json.dumps(FALLBACK))
+    data.pop("details", None)
+    data.update(
+        {
+            "live": False,
+            "fallback": True,
+            "stale": True,
+            "retrieved_at": _now().isoformat(),
+            "error": error,
+            "source_name": data.get("source_name", "J&K Flood Early Warning System"),
+            "source_url": data.get("source_url", RIVER_URL),
+        }
+    )
+    return data
+
+
+def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
+    soup = BeautifulSoup(html, "html.parser")
+    by_id = {str(item["id"]): item for item in FALLBACK["stations"]}
+    stations: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    for anchor in soup.find_all("a", href=True):
+        href = anchor.get("href", "")
+        if "DetailsPage.aspx" not in href:
+            continue
+        station_id = parse_qs(urlparse(href).query).get("id", [None])[0]
+        if not station_id or station_id in seen:
+            continue
+        text = _normalise(" ".join(anchor.stripped_strings))
+        if not text:
+            continue
+        base = json.loads(json.dumps(by_id.get(station_id, {})))
+        date_match = re.search(r"\d{1,2}\s+[A-Za-z]{3}\s+\d{4}", text)
+        time_match = re.search(r"\d{1,2}:\d{2}\s*(?:AM|PM)", text, re.I)
+        metres = re.findall(r"(\d{4}(?:\.\d+)?)\s*m\b", text, re.I)
+        feet = re.findall(r"(\d+(?:\.\d+)?)\s*(?:Feet|ft)\b", text, re.I)
+        official_status_found = _extract_official_status(text)
+        cut = len(text)
+        for match in (date_match, re.search(r"\d{4}(?:\.\d+)?\s*m", text)):
+            if match:
+                cut = min(cut, match.start())
+        observed_at = base.get("observed_at")
+        if date_match and time_match:
+            try:
+                observed_at = datetime.strptime(
+                    f"{date_match.group()} {time_match.group()}", "%d %b %Y %I:%M %p"
+                ).replace(tzinfo=IST).isoformat()
+            except ValueError:
+                pass
+        official_status = official_status_found or base.get("official_status")
+        base.update(
+            {
+                "id": station_id,
+                "name": _normalise(text[:cut]) or base.get("name") or f"Station {station_id}",
+                "reduced_level_m": float(metres[-1]) if metres else base.get("reduced_level_m"),
+                "gauge_value": float(feet[-1]) if feet else base.get("gauge_value"),
+                "gauge_unit": "ft" if feet else base.get("gauge_unit"),
+                "observed_at": observed_at,
+                "official_status": official_status,
+                "status": _status_from_text(official_status),
+                "detail_url": urljoin(RIVER_URL, href),
+            }
+        )
+        stations.append(base)
+        seen.add(station_id)
+    return stations
+
+
+def load_dashboard() -> dict[str, Any]:
+    if os.getenv("DATA_MODE", "live").lower() == "fixture":
+        return _fallback_dashboard("Fixture mode")
+    response = HTTP.get(RIVER_URL, timeout=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18")))
+    response.raise_for_status()
+    stations = parse_live_dashboard(response.text)
+    if len(stations) < 3:
+        raise ValueError("The upstream River Watch page did not return a complete station list")
+    status_counts: dict[str, int] = defaultdict(int)
+    unknown_statuses: list[str] = []
+    for station in stations:
+        status_counts[station.get("status", "no-data")] += 1
+        if station.get("status") == "no-data":
+            unknown_statuses.append(str(station.get("name") or station.get("id")))
+    return {
+        "stations": stations,
+        "live": True,
+        "fallback": False,
+        "stale": False,
+        "retrieved_at": _now().isoformat(),
+        "source_updated_at": max((station.get("observed_at") or "" for station in stations), default=None),
+        "source_name": FALLBACK.get("source_name", "J&K Flood Early Warning System"),
+        "source_url": RIVER_URL,
+        "coverage_note": FALLBACK.get("coverage_note"),
+        "data_quality": {
+            "station_count": len(stations),
+            "status_counts": dict(status_counts),
+            "unknown_status_stations": unknown_statuses,
+            "parser_ok": not unknown_statuses,
+        },
+    }
+
+
+def _extract_threshold(text: str, label: str) -> tuple[float | None, str | None]:
+    pattern = rf"{label}\s*(?:Level)?\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)\s*(ft|feet|m)\b"
+    match = re.search(pattern, text, re.I)
+    if not match:
+        return None, None
+    unit = "ft" if match.group(2).lower() in {"ft", "feet"} else "m"
+    return float(match.group(1)), unit
+
+
+def _trend(history: list[dict[str, Any]], hours: int) -> float | None:
+    if len(history) < 2:
+        return None
+    latest = history[-1]
+    latest_time = datetime.fromisoformat(latest["observed_at"])
+    target = latest_time - timedelta(hours=hours)
+    candidate = min(history[:-1], key=lambda item: abs((datetime.fromisoformat(item["observed_at"]) - target).total_seconds()))
+    return round(float(latest["value"]) - float(candidate["value"]), 4)
+
+
+def parse_detail_html(html: str, station: dict[str, Any]) -> dict[str, Any]:
+    soup = BeautifulSoup(html, "html.parser")
+    text = _normalise(soup.get_text(" ", strip=True))
+    hfl, hfl_unit = _extract_threshold(text, r"(?:HFL|Highest Flood)")
+    danger, danger_unit = _extract_threshold(text, "Danger")
+    warning, warning_unit = _extract_threshold(text, "Warning")
+    threshold_unit = warning_unit or danger_unit or hfl_unit
+    zero_match = re.search(r"RL\s+of\s+zero\s+of\s+gauge\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)\s*m", text, re.I)
+    gauge_zero_m = float(zero_match.group(1)) if zero_match else _safe_float(station.get("gauge_zero_m"))
+
+    history: list[dict[str, Any]] = []
+    for row in soup.find_all("tr"):
+        row_text = _normalise(" ".join(row.stripped_strings))
+        date_match = re.search(r"\d{1,2}\s+[A-Za-z]{3}\s+\d{4}", row_text)
+        time_match = re.search(r"\d{1,2}:\d{2}\s*(?:AM|PM)", row_text, re.I)
+        if not date_match or not time_match:
+            continue
+        metres = re.findall(r"(\d{4}(?:\.\d+)?)\s*m\b", row_text, re.I)
+        feet = re.findall(r"(\d+(?:\.\d+)?)\s*(?:ft|feet)\b", row_text, re.I)
+        try:
+            observed = datetime.strptime(f"{date_match.group()} {time_match.group()}", "%d %b %Y %I:%M %p").replace(tzinfo=IST)
+        except ValueError:
+            continue
+        if threshold_unit == "ft" and feet:
+            value, unit = float(feet[-1]), "ft"
+        elif threshold_unit == "m" and metres:
+            value, unit = float(metres[-1]), "m"
+        elif feet:
+            value, unit = float(feet[-1]), "ft"
+        elif metres:
+            value, unit = float(metres[-1]), "m"
+        else:
+            continue
+        history.append({"observed_at": observed.isoformat(), "value": value, "unit": unit})
+
+    history.sort(key=lambda item: item["observed_at"])
+    if history:
+        current_value = float(history[-1]["value"])
+        current_unit = history[-1]["unit"]
+        observed_at = history[-1]["observed_at"]
+    else:
+        current_unit = threshold_unit or station.get("gauge_unit") or "m"
+        current_value = _safe_float(station.get("gauge_value" if current_unit == "ft" else "reduced_level_m"))
+        observed_at = station.get("observed_at")
+
+    verified = _thresholds_valid(warning, danger, hfl) and threshold_unit == current_unit
+    status = _status_from_thresholds(current_value, warning, danger, hfl) if verified else station.get("status", "no-data")
+    return {
+        **station,
+        "current_value": current_value,
+        "current_unit": current_unit,
+        "gauge_zero_m": gauge_zero_m,
+        "warning": warning,
+        "danger": danger,
+        "hfl": hfl,
+        "threshold_unit": threshold_unit or current_unit,
+        "thresholds_verified": verified,
+        "status": status,
+        "trend_1h": _trend(history, 1),
+        "trend_3h": _trend(history, 3),
+        "observed_at": observed_at,
+        "history": history[-48:],
+        "source_url": DETAIL_URL.format(station["id"]),
+        "live": True,
+        "fallback": False,
+        "stale": False,
+        "retrieved_at": _now().isoformat(),
+    }
+
+
+def generic_detail(station: dict[str, Any], error: str | None = None) -> dict[str, Any]:
+    detail = json.loads(json.dumps(FALLBACK.get("details", {}).get(str(station["id"]), {})))
+    if detail:
+        history = detail.get("history", [])
+        detail["trend_1h"] = _trend(history, 1)
+        detail["trend_3h"] = _trend(history, 3)
+        detail["thresholds_verified"] = _thresholds_valid(
+            _safe_float(detail.get("warning")),
+            _safe_float(detail.get("danger")),
+            _safe_float(detail.get("hfl")),
+        ) and detail.get("threshold_unit") == detail.get("current_unit")
+        if detail.get("thresholds_verified"):
+            detail["status"] = _status_from_thresholds(
+                _safe_float(detail.get("current_value")),
+                _safe_float(detail.get("warning")),
+                _safe_float(detail.get("danger")),
+                _safe_float(detail.get("hfl")),
+            )
+        detail.update({"live": False, "fallback": True, "stale": True, "error": error})
+        return detail
+    current = _safe_float(station.get("gauge_value")) or _safe_float(station.get("reduced_level_m"))
+    unit = station.get("gauge_unit") or "m"
+    return {
+        **station,
+        "current_value": current,
+        "current_unit": unit,
+        "gauge_zero_m": None,
+        "warning": None,
+        "danger": None,
+        "hfl": None,
+        "threshold_unit": unit,
+        "thresholds_verified": False,
+        "trend_1h": None,
+        "trend_3h": None,
+        "history": [],
+        "source_url": station.get("detail_url"),
+        "live": False,
+        "fallback": True,
+        "stale": True,
+        "error": error,
+    }
+
+
+def get_station_summary(station_id: str) -> dict[str, Any] | None:
+    dashboard = CACHE.load("dashboard", int(os.getenv("CACHE_TTL_SECONDS", "180")), load_dashboard, allow_stale=True)
+    return next((item for item in dashboard.get("stations", []) if str(item.get("id")) == station_id), None)
+
+
+def load_station_detail(station_id: str) -> dict[str, Any]:
+    station = get_station_summary(station_id)
+    if not station:
+        raise KeyError("Station not found")
+    if os.getenv("DATA_MODE", "live").lower() == "fixture":
+        return generic_detail(station, "Fixture mode")
+    response = HTTP.get(DETAIL_URL.format(station_id), timeout=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18")))
+    response.raise_for_status()
+    detail = parse_detail_html(response.text, station)
+    if detail.get("current_value") is None:
+        raise ValueError("No usable station reading was found on the detail page")
+    return detail
+
+
+def load_weather(lat: float, lon: float) -> dict[str, Any]:
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "timezone": "Asia/Kolkata",
+        "forecast_days": 2,
+        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,surface_pressure",
+        "hourly": "temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m",
+    }
+    response = HTTP.get(WEATHER_URL, params=params, timeout=12)
+    response.raise_for_status()
+    raw = response.json()
+    hourly = raw.get("hourly", {})
+    times = hourly.get("time", [])
+    current_raw = raw.get("current", {})
+    current_time = current_raw.get("time")
+    start = 0
+    if current_time and times:
+        current_dt = datetime.fromisoformat(current_time)
+        start = min(range(len(times)), key=lambda index: abs((datetime.fromisoformat(times[index]) - current_dt).total_seconds()))
+    keys = {
+        "temperature_c": "temperature_2m",
+        "humidity": "relative_humidity_2m",
+        "precipitation_probability": "precipitation_probability",
+        "precipitation_mm": "precipitation",
+        "weather_code": "weather_code",
+        "wind_kmh": "wind_speed_10m",
+    }
+    rows: list[dict[str, Any]] = []
+    for index in range(start, min(start + 12, len(times))):
+        row: dict[str, Any] = {"time": times[index]}
+        for output, source in keys.items():
+            values = hourly.get(source, [])
+            row[output] = values[index] if index < len(values) else None
+        rows.append(row)
+    return {
+        "live": True,
+        "fallback": False,
+        "stale": False,
+        "location": {"latitude": raw.get("latitude", lat), "longitude": raw.get("longitude", lon)},
+        "current": {
+            "temperature_c": current_raw.get("temperature_2m"),
+            "apparent_temperature_c": current_raw.get("apparent_temperature"),
+            "humidity": current_raw.get("relative_humidity_2m"),
+            "precipitation_mm": current_raw.get("precipitation"),
+            "weather_code": current_raw.get("weather_code"),
+            "wind_kmh": current_raw.get("wind_speed_10m"),
+            "pressure_hpa": current_raw.get("surface_pressure"),
+        },
+        "hourly": rows,
+        "source": "Open-Meteo",
+        "source_url": "https://open-meteo.com/",
+        "retrieved_at": _now().isoformat(),
+    }
+
+
+def fixture_weather(lat: float, lon: float) -> dict[str, Any]:
+    now = _now().replace(minute=0, second=0, microsecond=0)
+    rows = []
+    for index, (temperature, rain, probability, code) in enumerate(
+        zip([21, 21, 20, 20, 19, 19, 18, 18, 18, 17, 17, 17], [1.2, 1.8, 1.5, 1.2, .8, .6, .4, .3, .2, .1, 0, 0], [71, 89, 86, 71, 58, 43, 31, 25, 18, 12, 8, 5], [61, 61, 95, 61, 61, 3, 3, 61, 61, 3, 2, 2])
+    ):
+        rows.append({"time": (now + timedelta(hours=index)).isoformat(), "temperature_c": temperature, "precipitation_mm": rain, "precipitation_probability": probability, "weather_code": code, "humidity": 85 - index, "wind_kmh": 8 + index % 4})
+    return {
+        "live": False,
+        "fallback": True,
+        "stale": False,
+        "location": {"latitude": lat, "longitude": lon},
+        "current": {"temperature_c": 21, "apparent_temperature_c": 20, "humidity": 85, "precipitation_mm": .6, "weather_code": 61, "wind_kmh": 8, "pressure_hpa": 1012},
+        "hourly": rows,
+        "source": "Fixture weather",
+        "retrieved_at": _now().isoformat(),
+    }
+
+
+def _linear_slope(history: list[dict[str, Any]]) -> float:
+    if len(history) < 2:
+        return 0.0
+    recent = history[-12:]
+    base = datetime.fromisoformat(recent[0]["observed_at"])
+    xs = [(datetime.fromisoformat(item["observed_at"]) - base).total_seconds() / 3600 for item in recent]
+    ys = [float(item["value"]) for item in recent]
+    mean_x, mean_y = statistics.mean(xs), statistics.mean(ys)
+    denominator = sum((x - mean_x) ** 2 for x in xs)
+    if denominator == 0:
+        return 0.0
+    return sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / denominator
+
+
+def trend_outlook(detail: dict[str, Any]) -> dict[str, Any]:
+    history = detail.get("history", [])
+    current = _safe_float(detail.get("current_value"))
+    if current is None:
+        return {"available": False, "source_type": "none", "message": "No current observation is available."}
+    slope = _linear_slope(history)
+    observed_range = max([abs(float(item["value"]) - current) for item in history] or [0.1])
+    max_slope = max(0.02, observed_range / max(1, len(history) - 1) * 2.5)
+    slope = max(-max_slope, min(max_slope, slope))
+    base_time = datetime.fromisoformat(detail.get("observed_at")) if detail.get("observed_at") else _now()
+    points = []
+    for hours in range(0, 25, 3):
+        damping = math.exp(-hours / 20)
+        value = current + slope * hours * damping
+        points.append({"time": (base_time + timedelta(hours=hours)).isoformat(), "value": round(value, 4)})
+    return {
+        "available": True,
+        "official": False,
+        "source_type": "trend",
+        "source": "Trend-based outlook",
+        "issued_at": _now().isoformat(),
+        "unit": detail.get("current_unit"),
+        "points": points,
+        "confidence": "low",
+        "message": "Short-term outlook calculated from recent observed movement. It is not an official flood forecast.",
+    }
+
+
+def _google_map() -> dict[str, Any]:
+    raw = os.getenv("GOOGLE_FLOOD_GAUGE_MAP", "{}")
+    try:
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def google_forecast(station_id: str, detail: dict[str, Any]) -> dict[str, Any] | None:
+    api_key = os.getenv("GOOGLE_FLOOD_API_KEY")
+    mapping = _google_map().get(station_id)
+    if not api_key or not mapping:
+        return None
+    config = {"gauge_id": mapping} if isinstance(mapping, str) else mapping
+    gauge_id = config.get("gauge_id")
+    if not gauge_id:
+        return None
+    response = HTTP.get(GOOGLE_FLOOD_URL, params=[("gaugeIds", gauge_id), ("key", api_key)], timeout=18)
+    response.raise_for_status()
+    raw = response.json()
+    forecast_set = raw.get("forecasts", {}).get(gauge_id, {})
+    forecasts = forecast_set.get("forecasts", [])
+    if not forecasts:
+        return None
+    latest = max(forecasts, key=lambda item: item.get("issuedTime", ""))
+    scale = float(config.get("scale", 1))
+    offset = float(config.get("offset", 0))
+    points = []
+    for row in latest.get("forecastRanges", []):
+        value = _safe_float(row.get("value"))
+        if value is None:
+            continue
+        points.append({"time": row.get("forecastStartTime"), "end_time": row.get("forecastEndTime"), "value": round(value * scale + offset, 4)})
+    if not points:
+        return None
+    return {
+        "available": True,
+        "official": True,
+        "source_type": "google",
+        "source": "Google Flood Forecasting API",
+        "issued_at": latest.get("issuedTime"),
+        "unit": config.get("unit") or detail.get("current_unit"),
+        "points": points,
+        "confidence": "provider model",
+        "message": "Model forecast supplied by the configured Google Flood Forecasting gauge mapping.",
+    }
+
+
+def load_forecast(station_id: str) -> dict[str, Any]:
+    detail = CACHE.load(f"detail:{station_id}", int(os.getenv("DETAIL_CACHE_TTL_SECONDS", "300")), lambda: load_station_detail(station_id), allow_stale=True)
+    try:
+        provider = google_forecast(station_id, detail)
+        if provider:
+            return provider
+    except Exception as exc:
+        logger.warning(json.dumps({"event": "google_forecast_error", "station_id": station_id, "error": str(exc)}))
+    return trend_outlook(detail)
+
+
+def load_releases() -> dict[str, Any]:
+    url = os.getenv("RESERVOIR_FEED_URL")
+    if not url:
+        return {"configured": False, "live": False, "items": [], "message": "No verified reservoir-release source is configured."}
+    response = HTTP.get(url, timeout=15)
+    response.raise_for_status()
+    payload = response.json()
+    items = payload.get("items", payload if isinstance(payload, list) else [])
+    cleaned = []
+    for item in items[:20]:
+        cleaned.append({"name": str(item.get("name", "Unknown facility")), "release": item.get("release"), "unit": item.get("unit", "cusecs"), "observed_at": item.get("observed_at"), "source_url": item.get("source_url", url)})
+    return {"configured": True, "live": True, "items": cleaned, "retrieved_at": _now().isoformat(), "source_url": url}
+
+
+@app.before_request
+def before_request() -> Response | None:
+    g.request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))[:64]
+    g.started_at = time.perf_counter()
+    host = (request.host or "").split(":", 1)[0].lower()
+    if TRUSTED_HOSTS and host not in TRUSTED_HOSTS and host not in {"127.0.0.1", "localhost"}:
+        return jsonify({"error": "Unrecognised host", "request_id": g.request_id}), 400
+    if FORCE_HTTPS and request.headers.get("X-Forwarded-Proto", request.scheme) != "https" and host not in {"127.0.0.1", "localhost"}:
+        target = request.url.replace("http://", "https://", 1)
+        return Response(status=308, headers={"Location": target})
+    if request.path.startswith("/api/"):
+        key = request.remote_addr or "unknown"
+        now = time.time()
+        bucket = REQUEST_COUNTS[key]
+        while bucket and bucket[0] < now - 60:
+            bucket.popleft()
+        if len(bucket) >= RATE_LIMIT_PER_MINUTE:
+            return jsonify({"error": "Rate limit exceeded", "request_id": g.request_id}), 429
+        bucket.append(now)
+    return None
+
+
+@app.after_request
+def after_request(response: Response) -> Response:
+    duration_ms = round((time.perf_counter() - getattr(g, "started_at", time.perf_counter())) * 1000, 2)
+    response.headers["X-Request-ID"] = getattr(g, "request_id", "")
+    response.headers["X-App-Version"] = APP_VERSION
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    response.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=()"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    if request.is_secure or request.headers.get("X-Forwarded-Proto") == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    elif request.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=3600, must-revalidate"
+    else:
+        response.headers["Cache-Control"] = "no-cache"
+    logger.info(json.dumps({"event": "request", "request_id": getattr(g, "request_id", None), "method": request.method, "path": request.path, "status": response.status_code, "duration_ms": duration_ms}))
+    METRICS[f"http_{response.status_code}"] += 1
+    return response
+
+
+@app.get("/")
+def index() -> str:
+    return render_template("index.html", app_version=APP_VERSION)
+
+
+@app.get("/privacy")
+def privacy() -> str:
+    return render_template("legal.html", title="Privacy", heading="Privacy notice", body=[
+        "FloodWatch does not require an account and does not intentionally collect precise location, phone numbers or contact lists in this release.",
+        "The hosting provider may record standard request metadata such as IP address, browser type, requested path and response status for security and reliability.",
+        "Do not submit sensitive personal information through the dashboard. Contact the service operator using the address published in security.txt for privacy enquiries.",
+    ])
+
+
+@app.get("/terms")
+def terms() -> str:
+    return render_template("legal.html", title="Terms and disclaimer", heading="Terms and public-safety disclaimer", body=[
+        "FloodWatch is an independent information dashboard and is not an official evacuation, rescue or emergency-command service.",
+        "River readings and forecasts can be delayed, incomplete or unavailable. Always follow instructions from district administration, emergency services and other competent authorities.",
+        "Weather forecasts and trend-based river outlooks are contextual guidance. They must not be treated as guaranteed predictions.",
+    ])
+
+
+@app.get("/api/dashboard")
+def api_dashboard() -> Response:
+    if request.args.get("refresh") == "1":
+        CACHE.delete("dashboard")
+    try:
+        payload = CACHE.load("dashboard", int(os.getenv("CACHE_TTL_SECONDS", "180")), load_dashboard, allow_stale=True)
+    except Exception as exc:
+        payload = _fallback_dashboard(f"{type(exc).__name__}: {exc}")
+    return jsonify(payload)
+
+
+@app.get("/api/stations/<station_id>")
+def api_station(station_id: str) -> tuple[Response, int] | Response:
+    try:
+        detail = CACHE.load(f"detail:{station_id}", int(os.getenv("DETAIL_CACHE_TTL_SECONDS", "300")), lambda: load_station_detail(station_id), allow_stale=True)
+        return jsonify(detail)
+    except KeyError:
+        return jsonify({"error": "Station not found"}), 404
+    except Exception as exc:
+        station = get_station_summary(station_id)
+        if not station:
+            return jsonify({"error": "Station not found"}), 404
+        return jsonify(generic_detail(station, f"{type(exc).__name__}: {exc}"))
+
+
+@app.get("/api/weather")
+def api_weather() -> tuple[Response, int] | Response:
+    try:
+        lat = float(request.args.get("lat", "34.0837"))
+        lon = float(request.args.get("lon", "74.7973"))
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError
+    except ValueError:
+        return jsonify({"error": "Invalid latitude or longitude"}), 400
+    if os.getenv("DATA_MODE", "live").lower() == "fixture":
+        return jsonify(fixture_weather(lat, lon))
+    key = f"weather:{lat:.3f}:{lon:.3f}"
+    try:
+        return jsonify(CACHE.load(key, int(os.getenv("WEATHER_CACHE_TTL_SECONDS", "600")), lambda: load_weather(lat, lon), allow_stale=True))
+    except Exception as exc:
+        return jsonify({"live": False, "fallback": False, "unavailable": True, "error": f"{type(exc).__name__}: {exc}", "hourly": [], "current": {}, "retrieved_at": _now().isoformat()}), 503
+
+
+@app.get("/api/forecast/<station_id>")
+def api_forecast(station_id: str) -> Response:
+    return jsonify(CACHE.load(f"forecast:{station_id}", int(os.getenv("FORECAST_CACHE_TTL_SECONDS", "900")), lambda: load_forecast(station_id), allow_stale=True))
+
+
+@app.get("/api/releases")
+def api_releases() -> Response:
+    try:
+        return jsonify(CACHE.load("releases", int(os.getenv("RELEASE_CACHE_TTL_SECONDS", "900")), load_releases, allow_stale=True))
+    except Exception as exc:
+        return jsonify({"configured": True, "live": False, "items": [], "error": f"{type(exc).__name__}: {exc}"})
+
+
+@app.get("/api/health")
+def api_health() -> Response:
+    try:
+        dashboard = CACHE.load("dashboard", 60, load_dashboard, allow_stale=True)
+    except Exception as exc:
+        dashboard = _fallback_dashboard(str(exc))
+    return jsonify(
+        {
+            "status": "ok",
+            "river_source_live": bool(dashboard.get("live")),
+            "river_source_fallback": bool(dashboard.get("fallback")),
+            "weather_provider": "Open-Meteo",
+            "forecast_provider": "Google Flood Forecasting API when configured; otherwise trend-based outlook",
+            "release_provider_configured": bool(os.getenv("RESERVOIR_FEED_URL")),
+            "security_headers": True,
+            "app_version": APP_VERSION,
+            "rate_limit_per_minute": RATE_LIMIT_PER_MINUTE,
+            "data_quality": dashboard.get("data_quality", {}),
+            "time": _now().isoformat(),
+        }
+    )
+
+
+@app.get("/healthz")
+def healthz() -> Response:
+    return jsonify({"status": "ok"})
+
+
+@app.get("/readyz")
+def readyz() -> tuple[Response, int] | Response:
+    contact = os.getenv("APP_CONTACT", "").strip()
+    security_contact = os.getenv("SECURITY_CONTACT", "").strip()
+    checks = {
+        "fallback_snapshot": DATA_FILE.exists() and DATA_FILE.stat().st_size > 0,
+        "templates": (ROOT / "templates" / "index.html").exists(),
+        "static": (ROOT / "static" / "app.js").exists(),
+        "operator_contact": bool(contact and "not-configured" not in contact),
+        "security_contact": bool(security_contact and "not-configured" not in security_contact),
+    }
+    required = checks if PRODUCTION_MODE else {key: checks[key] for key in ("fallback_snapshot", "templates", "static")}
+    status = 200 if all(required.values()) else 503
+    return jsonify({"status": "ready" if status == 200 else "not-ready", "checks": checks, "production_mode": PRODUCTION_MODE}), status
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    lines = ["# TYPE floodwatch_http_responses_total counter"]
+    for key, value in sorted(METRICS.items()):
+        if key.startswith("http_"):
+            lines.append(f'floodwatch_http_responses_total{{status="{key[5:]}"}} {value}')
+    lines.append(f"floodwatch_cache_entries {len(CACHE._values)}")
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.get("/robots.txt")
+def robots() -> Response:
+    return Response("User-agent: *\nAllow: /\nDisallow: /metrics\n", mimetype="text/plain")
+
+
+@app.get("/.well-known/security.txt")
+def security_txt() -> Response:
+    contact = os.getenv("SECURITY_CONTACT", os.getenv("APP_CONTACT", "mailto:operator@example.org"))
+    if "@" in contact and not contact.startswith("mailto:"):
+        contact = f"mailto:{contact}"
+    body = f"Contact: {contact}\nExpires: {(_now() + timedelta(days=365)).date().isoformat()}T00:00:00Z\nPreferred-Languages: en\n"
+    return Response(body, mimetype="text/plain")
 
 
 if __name__ == "__main__":
-    main()
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "8080")), debug=False)

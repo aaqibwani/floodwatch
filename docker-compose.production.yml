@@ -1,0 +1,59 @@
+services:
+  floodwatch:
+    build: .
+    init: true
+    expose:
+      - "8080"
+    environment:
+      PORT: "8080"
+      APP_VERSION: "${APP_VERSION:-2.1.0}"
+      DATA_MODE: "live"
+      PRODUCTION_MODE: "true"
+      FORCE_HTTPS: "true"
+      COOKIE_SECURE: "true"
+      TRUSTED_HOSTS: "${PUBLIC_DOMAIN}"
+      APP_CONTACT: "${APP_CONTACT}"
+      SECURITY_CONTACT: "${SECURITY_CONTACT}"
+      CACHE_TTL_SECONDS: "180"
+      DETAIL_CACHE_TTL_SECONDS: "300"
+      WEATHER_CACHE_TTL_SECONDS: "600"
+      FORECAST_CACHE_TTL_SECONDS: "900"
+      RELEASE_CACHE_TTL_SECONDS: "900"
+      UPSTREAM_TIMEOUT_SECONDS: "18"
+      RATE_LIMIT_PER_MINUTE: "180"
+      GOOGLE_FLOOD_API_KEY: "${GOOGLE_FLOOD_API_KEY:-}"
+      GOOGLE_FLOOD_GAUGE_MAP: "${GOOGLE_FLOOD_GAUGE_MAP:-{}}"
+      RESERVOIR_FEED_URL: "${RESERVOIR_FEED_URL:-}"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      floodwatch:
+        condition: service_healthy
+    environment:
+      PUBLIC_DOMAIN: "${PUBLIC_DOMAIN}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

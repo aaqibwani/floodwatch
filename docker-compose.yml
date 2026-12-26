@@ -1,13 +1,40 @@
 services:
-  floodwatch-jk:
+  floodwatch:
     build: .
+    init: true
     ports:
       - "${HOST_PORT:-8080}:8080"
     environment:
       PORT: "8080"
+      APP_VERSION: "${APP_VERSION:-2.1.0}"
       DATA_MODE: "${DATA_MODE:-live}"
       CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-180}"
       DETAIL_CACHE_TTL_SECONDS: "${DETAIL_CACHE_TTL_SECONDS:-300}"
-      UPSTREAM_TIMEOUT_SECONDS: "${UPSTREAM_TIMEOUT_SECONDS:-20}"
-      APP_CONTACT: "${APP_CONTACT:-ops@example.org}"
+      WEATHER_CACHE_TTL_SECONDS: "${WEATHER_CACHE_TTL_SECONDS:-600}"
+      FORECAST_CACHE_TTL_SECONDS: "${FORECAST_CACHE_TTL_SECONDS:-900}"
+      RELEASE_CACHE_TTL_SECONDS: "${RELEASE_CACHE_TTL_SECONDS:-900}"
+      UPSTREAM_TIMEOUT_SECONDS: "${UPSTREAM_TIMEOUT_SECONDS:-18}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-180}"
+      PRODUCTION_MODE: "${PRODUCTION_MODE:-true}"
+      FORCE_HTTPS: "${FORCE_HTTPS:-false}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
+      TRUSTED_HOSTS: "${TRUSTED_HOSTS:-}"
+      APP_CONTACT: "${APP_CONTACT:-not-configured}"
+      SECURITY_CONTACT: "${SECURITY_CONTACT:-not-configured}"
+      GOOGLE_FLOOD_API_KEY: "${GOOGLE_FLOOD_API_KEY:-}"
+      GOOGLE_FLOOD_GAUGE_MAP: "${GOOGLE_FLOOD_GAUGE_MAP:-{}}"
+      RESERVOIR_FEED_URL: "${RESERVOIR_FEED_URL:-}"
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

@@ -3,63 +3,282 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="FloodWatch Jammu & Kashmir live river monitoring dashboard">
+  <meta name="description" content="FloodWatch live river, rainfall and flood-risk monitoring for Jammu and Kashmir">
   <meta name="theme-color" content="#07111f">
-  <title>FloodWatch J&K | Flood Monitoring Dashboard</title>
-  <link rel="stylesheet" href="static/styles.css">
+  <meta name="robots" content="index,follow">
+  <title>FloodWatch | Dashboard</title>
+  <style>:root {
+  --bg: #06111e;
+  --bg-soft: #091725;
+  --panel: #0d1c2f;
+  --panel-2: #10243a;
+  --panel-3: #142a42;
+  --line: rgba(121, 154, 192, .16);
+  --line-strong: rgba(121, 166, 219, .28);
+  --text: #f2f7fd;
+  --muted: #8fa4bd;
+  --blue: #2b79ff;
+  --cyan: #58c7ff;
+  --green: #2dd27b;
+  --green-soft: rgba(45, 210, 123, .12);
+  --yellow: #f5ba22;
+  --yellow-soft: rgba(245, 186, 34, .13);
+  --orange: #ff7a22;
+  --orange-soft: rgba(255, 122, 34, .13);
+  --red: #ff3f50;
+  --red-soft: rgba(255, 63, 80, .13);
+  --purple: #9a6cff;
+  --shadow: 0 16px 42px rgba(0, 0, 0, .22);
+  --radius: 13px;
+  color: var(--text);
+  background: var(--bg);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+html[data-theme="light"] {
+  --bg: #edf3f9;
+  --bg-soft: #f5f8fc;
+  --panel: #ffffff;
+  --panel-2: #f5f8fc;
+  --panel-3: #eaf1f8;
+  --line: rgba(41, 73, 109, .14);
+  --line-strong: rgba(41, 95, 157, .28);
+  --text: #10233f;
+  --muted: #66778c;
+  --shadow: 0 16px 42px rgba(32, 61, 91, .12);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(circle at 78% -12%, rgba(44, 101, 171, .15), transparent 30%), var(--bg); color: var(--text); }
+button, input, select { font: inherit; }
+button { color: inherit; cursor: pointer; }
+a { color: inherit; }
+.hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.app-shell { min-height: 100vh; display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.sidebar { position: sticky; top: 0; z-index: 100; height: 100vh; display: flex; flex-direction: column; padding: 18px 14px 16px; background: linear-gradient(180deg, #0b1d31 0%, #071522 56%, #081a2c 100%); border-right: 1px solid var(--line); box-shadow: 16px 0 40px rgba(0,0,0,.13); }
+.brand-row { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 0 6px 15px; }
+.brand-mark { flex: 0 0 auto; width: 38px; height: 46px; display: grid; place-items: center; }
+.brand-mark svg { width: 32px; height: 40px; filter: drop-shadow(0 8px 10px rgba(17,109,255,.35)); }
+.brand-copy strong { display: block; font-size: 18px; letter-spacing: -.02em; }
+.primary-nav { display: grid; gap: 6px; }
+.nav-item { min-height: 42px; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #b7c8da; text-align: left; }
+.nav-item:hover, .nav-item.active { color: #fff; background: linear-gradient(90deg, #1856b2, #1f67d2); border-color: rgba(83,159,255,.35); }
+.nav-item span { font-size: 18px; text-align: center; }
+.nav-item b { font-size: 12px; font-weight: 650; }
+.nav-count { min-width: 21px; height: 21px; display: grid; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; font-style: normal; }
+.sidebar-spacer { flex: 1; min-height: 20px; }
+.system-card { padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(16,42,66,.66); }
+.system-card-title { display: flex; justify-content: space-between; font-size: 11px; }
+.system-ok { display: flex; align-items: center; gap: 7px; margin: 12px 0 5px; color: #72e7a7; font-size: 10px; }
+.system-ok i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(45,210,123,.1); }
+.system-spark { width: 100%; height: 45px; }
+.sidebar-meta { display: grid; gap: 5px; padding: 15px 7px 0; }
+.sidebar-meta span { margin-top: 6px; color: #849ab1; font-size: 9px; }
+.sidebar-meta strong { color: #dce8f4; font-size: 9px; line-height: 1.45; font-weight: 600; }
+.main-area { min-width: 0; padding: 0 14px 22px; }
+.topbar { min-height: 76px; display: flex; align-items: center; gap: 16px; }
+.menu-button { display: none; }
+.icon-button, .top-icon { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; color: var(--text); }
+.icon-button { width: 34px; height: 34px; display: grid; place-items: center; }
+.page-heading { min-width: 0; flex: 1; }
+.page-heading h1 { margin: 0; font-size: 27px; letter-spacing: -.035em; }
+.page-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.topbar-tools { display: flex; align-items: center; gap: 10px; }
+.region-select select { min-height: 43px; padding: 0 38px 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font-weight: 650; }
+.live-chip, .time-chip { display: flex; align-items: center; gap: 8px; padding: 5px 8px; }
+.live-chip b, .live-chip small, .time-chip b, .time-chip small { display: block; }
+.live-chip b, .time-chip b { font-size: 10px; }
+.live-chip small, .time-chip small { margin-top: 2px; color: var(--muted); font-size: 8px; }
+.live-dot { width: 13px; height: 13px; border-radius: 50%; background: linear-gradient(#65d6ff,#147be9); box-shadow: 0 0 0 4px rgba(43,121,255,.08); }
+.top-icon { min-width: 43px; height: 43px; display: grid; place-items: center; padding: 4px; }
+.top-icon span { font-size: 17px; }
+.top-icon i { font-size: 7px; color: var(--muted); font-style: normal; }
+.source-banner { margin-bottom: 10px; padding: 10px 13px; border: 1px solid rgba(245,186,34,.4); border-radius: 9px; background: var(--yellow-soft); color: var(--yellow); font-size: 10px; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(410px, .92fr); gap: 12px; align-items: start; }
+.overview-column, .station-column { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.panel, .metric-card { border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(145deg, rgba(17,37,59,.98), rgba(11,27,45,.98)); box-shadow: var(--shadow); }
+html[data-theme="light"] .panel, html[data-theme="light"] .metric-card { background: var(--panel); }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.metric-card { min-height: 100px; padding: 14px; display: grid; grid-template-columns: 48px 1fr; gap: 11px; align-items: center; }
+.metric-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgba(43,121,255,.13); color: var(--blue); font-size: 23px; }
+.metric-card.normal .metric-icon { color: var(--green); background: var(--green-soft); }
+.metric-card.warning .metric-icon { color: var(--yellow); background: var(--yellow-soft); }
+.metric-card.danger .metric-icon { color: var(--orange); background: var(--orange-soft); }
+.metric-card small, .metric-card span { display: block; }
+.metric-card span { font-size: 9px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #6cb0ff; }
+.metric-card.normal span { color: var(--green); }.metric-card.warning span { color: var(--yellow); }.metric-card.danger span { color: var(--orange); }
+.metric-card strong { display: block; margin: 4px 0; font-size: 25px; }
+.metric-card small { color: var(--muted); font-size: 9px; }
+.loading { min-height: 100px; background: linear-gradient(90deg,var(--panel) 25%,var(--panel-3) 50%,var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+.map-panel { overflow: hidden; }
+.map-tabs { min-height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.segmented-control { display: inline-flex; padding: 4px; border-radius: 9px; background: #081524; }
+.segmented-control button { min-height: 31px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 10px; }
+.segmented-control button.active { color: #fff; background: linear-gradient(#2778ed,#195bbf); }
+.filter-button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #0b1a2b; color: var(--text); font-size: 10px; }
+.filter-drawer { display: grid; grid-template-columns: repeat(3,1fr) auto; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: rgba(4,13,24,.45); }
+.filter-drawer label { display: grid; gap: 4px; color: var(--muted); font-size: 8px; text-transform: uppercase; }
+.filter-drawer select, .filter-drawer input, .filter-drawer button { min-height: 34px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--text); padding: 0 9px; }
+.vector-map { position: relative; height: 480px; overflow: hidden; }
+.map-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.terrain-lines path { stroke: rgba(93,130,164,.15); stroke-width: 1.3; }
+.district-lines path { stroke: rgba(72,126,181,.2); stroke-width: 1; stroke-dasharray: 5 5; }
+.river-network path { stroke: #117ce9; stroke-width: 2.2; }
+.map-place-labels { fill: #9badc0; font-size: 12px; }
+.map-controls { position: absolute; left: 18px; top: 90px; z-index: 3; display: grid; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.map-controls button { width: 38px; height: 38px; border: 0; border-bottom: 1px solid var(--line); background: rgba(6,19,33,.9); color: #fff; }
+.map-controls button:last-child { border: 0; }
+.map-legend { position: absolute; left: 18px; bottom: 18px; z-index: 3; width: 142px; display: grid; gap: 8px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: rgba(5,17,29,.91); font-size: 9px; }
+.map-legend b { margin-bottom: 2px; text-transform: uppercase; }
+.map-legend span { display: flex; align-items: center; gap: 7px; color: #c4d1dd; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #73869b; }.dot.normal { background: var(--green); }.dot.warning { background: var(--yellow); }.dot.danger { background: var(--orange); }.dot.extreme { background: var(--red); }
+.station-marker-layer { position: absolute; inset: 0; z-index: 2; }
+.station-marker { position: absolute; transform: translate(-50%,-50%); width: 18px; height: 18px; border: 3px solid #071727; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px currentColor, 0 0 16px currentColor; color: var(--green); }
+.station-marker.warning { background: var(--yellow); color: var(--yellow); }.station-marker.danger { background: var(--orange); color: var(--orange); }.station-marker.extreme { background: var(--red); color: var(--red); }
+.station-marker.selected { width: 24px; height: 24px; border-width: 4px; }
+.station-marker .marker-label { position: absolute; left: 20px; top: -3px; display: none; min-width: max-content; padding: 5px 7px; border-radius: 5px; background: #07111f; color: #fff; font-size: 8px; box-shadow: var(--shadow); }
+.station-marker:hover .marker-label, .station-marker.selected .marker-label { display: block; }
+.view-all-button { position: absolute; right: 17px; bottom: 17px; z-index: 4; min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(8,28,48,.92); color: #63a8ff; font-size: 10px; }
+.insight-grid { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(210px,.75fr) minmax(210px,.72fr); gap: 10px; }
+.insight-card, .weather-card { min-height: 260px; padding: 13px; }
+.insight-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; font-weight: 750; }
+.insight-heading button { border: 0; background: transparent; color: var(--muted); }
+.source-pill { padding: 4px 7px; border-radius: 999px; background: rgba(43,121,255,.12); color: #67a7ff; font-size: 8px; }
+.weather-card { position: relative; overflow: hidden; background: linear-gradient(145deg, rgba(16,43,70,.98), rgba(9,27,47,.99)); }
+.weather-card > * { position: relative; z-index: 1; }
+.weather-overview { display: grid; grid-template-columns: minmax(190px,.8fr) 1.2fr; gap: 12px; align-items: center; margin: 14px 0 12px; }
+.current-weather { display: flex; align-items: center; gap: 11px; }
+.current-weather strong { display: block; font-size: 29px; line-height: 1; }
+.current-weather b, .current-weather small { display: block; margin-top: 4px; }
+.current-weather b { font-size: 10px; }.current-weather small { color: var(--muted); font-size: 8px; }
+.weather-kpis { display: grid; grid-template-columns: repeat(4,1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.weather-kpis div { padding: 9px; border-right: 1px solid var(--line); }.weather-kpis div:last-child { border: 0; }
+.weather-kpis strong, .weather-kpis span { display: block; }.weather-kpis strong { font-size: 13px; }.weather-kpis span { margin-top: 3px; color: var(--muted); font-size: 7px; text-transform: uppercase; }
+.hourly-header { display: flex; justify-content: space-between; margin-bottom: 7px; }.hourly-header b { font-size: 10px; }.hourly-header span { color: var(--muted); font-size: 8px; }
+.hourly-forecast { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 5px; scrollbar-width: thin; }
+.hour-card { position: relative; flex: 0 0 66px; min-height: 104px; overflow: hidden; padding: 8px 6px; border: 1px solid var(--line); border-radius: 9px; background: rgba(8,23,40,.72); text-align: center; }
+.hour-card.active { border-color: rgba(69,144,255,.62); background: rgba(35,95,166,.24); }
+.hour-card time, .hour-card strong, .hour-card small { display: block; }.hour-card time { font-size: 8px; color: #a9bbcc; }.hour-card strong { margin-top: 4px; font-size: 12px; }.hour-card small { color: #65b7ff; font-size: 7px; }
+.weather-symbol { position: relative; width: 30px; height: 28px; margin: 5px auto; }
+.weather-symbol .mini-cloud { position: absolute; left: 3px; top: 7px; width: 25px; height: 13px; border-radius: 13px; background: #81c9ff; }
+.weather-symbol .mini-cloud::before { content: ""; position: absolute; left: 5px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: inherit; }
+.weather-symbol.sun .mini-cloud { width: 20px; height: 20px; border-radius: 50%; top: 3px; left: 5px; background: #ffc94d; }.weather-symbol.sun .mini-cloud::before,.weather-symbol.sun .drops { display: none; }
+.weather-symbol.storm .mini-cloud { background: #637792; }.weather-symbol.storm::after { content: "ϟ"; position: absolute; left: 12px; top: 15px; z-index: 3; color: #ffd33d; font-size: 17px; }
+.weather-note { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; color: var(--muted); font-size: 7px; }
+.weather-note button { border: 0; background: transparent; color: #64a8ff; font-size: 8px; }
+.release-summary { margin: 15px 0; padding: 10px; border-radius: 8px; background: rgba(43,121,255,.07); }.release-summary strong,.release-summary small { display:block; }.release-summary strong { font-size: 9px; }.release-summary small { margin-top:4px; color:var(--muted); font-size:7px; line-height:1.45; }
+.release-row { display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }.release-icon { color:var(--purple); }.release-row b,.release-row small { display:block; }.release-row b { font-size:9px; }.release-row small { color:var(--muted); font-size:7px; }.release-row strong { color:var(--muted); }
+.text-link { width:100%; margin-top:10px; border:0; background:transparent; color:#5ca6ff; font-size:8px; }
+.help-link { width:100%; min-height:35px; display:flex; align-items:center; gap:8px; margin-top:7px; padding:0 11px; border:1px solid var(--line); border-radius:8px; background:rgba(45,210,123,.08); color:#78e7ac; text-align:left; font-size:9px; }.help-link.blue{background:rgba(43,121,255,.1);color:#6baaff}.help-link.purple{background:rgba(154,108,255,.1);color:#bc9cff}.help-link.dark{background:rgba(255,255,255,.03);color:#b8c7d6}.emergency-strip{margin-top:9px;padding:10px;border:1px solid rgba(255,63,80,.25);border-radius:8px;background:rgba(255,63,80,.09);color:#ff6b76;text-align:center;font-size:8px}.emergency-strip strong{margin-left:7px;font-size:16px}
+.stations-panel { overflow:hidden; }.panel-heading-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border-bottom:1px solid var(--line); }.panel-heading-row h2,.panel-heading-row p { margin:0; }.panel-heading-row h2{font-size:14px}.panel-heading-row p{margin-top:3px;color:var(--muted);font-size:8px}.station-search { min-height:34px; display:flex; align-items:center; gap:6px; padding:0 9px; border:1px solid var(--line); border-radius:8px; }.station-search input{width:210px;border:0;outline:0;background:transparent;color:var(--text);font-size:9px}.station-table-wrap{max-height:360px;overflow:auto}.station-table-wrap table{width:100%;border-collapse:collapse;font-size:9px}.station-table-wrap th{position:sticky;top:0;z-index:1;padding:10px;background:var(--panel-2);color:var(--muted);text-align:left;text-transform:uppercase;font-size:7px}.station-table-wrap td{padding:10px;border-bottom:1px solid var(--line)}.station-table-wrap tr{cursor:pointer}.station-table-wrap tbody tr:hover,.station-table-wrap tbody tr.selected{background:rgba(43,121,255,.08)}.status-pill{display:inline-flex;padding:4px 7px;border-radius:999px;font-size:7px;font-weight:800}.status-pill.normal{color:var(--green);background:var(--green-soft)}.status-pill.warning{color:var(--yellow);background:var(--yellow-soft)}.status-pill.danger{color:var(--orange);background:var(--orange-soft)}.status-pill.extreme{color:var(--red);background:var(--red-soft)}
+.latest-alerts-panel { min-height:174px; overflow:hidden; }.alerts-header { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:14px 15px 10px; border-bottom:1px solid var(--line); }.alerts-header h2,.alerts-header p{margin:0}.alerts-header h2{font-size:16px}.alerts-header p{margin-top:3px;color:var(--muted);font-size:8px}.alerts-header button{border:0;background:transparent;color:#63a7ff;font-size:8px}.alert-list{padding:5px 14px 11px}.alert-item{position:relative;display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.alert-item:last-child{border:0}.alert-item::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 4px rgba(245,186,34,.08)}.alert-item.danger::before{background:var(--orange)}.alert-item.extreme::before{background:var(--red)}.alert-item.normal::before{background:var(--green)}.alert-item b,.alert-item small,.alert-item time{display:block}.alert-item b{font-size:9px}.alert-item small{margin-top:2px;color:var(--muted);font-size:7px}.alert-item time{color:var(--muted);font-size:7px}.empty-message,.loading-message{padding:20px;color:var(--muted);text-align:center;font-size:9px}
+.station-detail-panel{overflow:hidden}.station-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 15px;border-bottom:1px solid var(--line)}.station-header h2,.station-header p{margin:0}.station-header h2{font-size:18px}.station-header p{margin-top:5px;color:var(--muted);font-size:8px}.station-header-actions{display:flex;align-items:center;gap:6px}.risk-badge{padding:5px 9px;border-radius:999px;font-size:8px;font-weight:800;color:var(--muted);background:rgba(255,255,255,.06)}.risk-badge.normal{color:var(--green);background:var(--green-soft)}.risk-badge.warning{color:var(--yellow);background:var(--yellow-soft)}.risk-badge.danger{color:var(--orange);background:var(--orange-soft)}.risk-badge.extreme{color:var(--red);background:var(--red-soft)}.station-content{padding:13px}.level-river-grid{display:grid;grid-template-columns:minmax(130px,.63fr) minmax(250px,1.37fr);gap:12px;align-items:stretch}.current-reading{padding:11px 4px}.current-reading>span{color:#c1d0df;font-size:8px;text-transform:uppercase;font-weight:800}.current-reading strong{display:flex;align-items:baseline;gap:5px;margin:13px 0 8px;color:var(--yellow)}.current-reading strong span{font-size:34px;line-height:.9}.current-reading strong small{font-size:16px}.current-reading>b,.current-reading>small{display:block}.current-reading>b{color:var(--yellow);font-size:9px}.current-reading>small{margin-top:14px;color:var(--muted);font-size:7px}.riverbed-visual{position:relative;height:255px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#0b1b2d}.riverbed-svg{width:100%;height:100%}.water-body{transition:d .7s ease}.wave-line{fill:none;stroke:#bcefff;stroke-width:4;stroke-linecap:round;stroke-dasharray:12 8;animation:waveShift 1.4s linear infinite}.wave-line.back{stroke:#4ebfff;stroke-width:7;opacity:.5;animation-duration:2.1s;animation-direction:reverse}.river-scale{position:absolute;left:5px;top:9px;bottom:10px;display:flex;flex-direction:column;justify-content:space-between;color:rgba(216,233,247,.5);font-size:7px}.threshold-line{position:absolute;right:7px;left:50%;height:0;border-top:1.5px dashed currentColor;color:var(--yellow);transition:top .5s ease}.threshold-line span,.threshold-line b{position:absolute;right:0;display:block;padding-left:5px;background:rgba(11,27,45,.78);font-size:7px}.threshold-line span{bottom:3px}.threshold-line b{top:4px;color:currentColor}.threshold-line.hfl{color:var(--red)}.threshold-line.danger{color:var(--orange)}.current-level-tag{position:absolute;right:4px;padding:4px 6px;border-radius:5px;background:#276ff0;color:#fff;font-size:8px;font-weight:800;transition:top .5s ease}.advisory-card{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;margin-top:11px;padding:11px;border:1px solid rgba(245,186,34,.2);border-radius:9px;background:rgba(245,186,34,.07)}.advisory-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:rgba(245,186,34,.14);color:var(--yellow);font-weight:900}.advisory-card b{color:var(--yellow);font-size:9px;text-transform:uppercase}.advisory-card p{margin:3px 0 0;color:#cbd6e1;font-size:8px;line-height:1.4}.detail-tabs{display:flex;gap:18px;margin-top:12px;border-bottom:1px solid var(--line)}.detail-tabs button{min-height:34px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:8px}.detail-tabs button.active{color:#5da5ff;border-bottom-color:var(--blue)}.tab-panel{display:none;min-height:190px;padding:12px 0}.tab-panel.active{display:block}.chart-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.chart-heading b,.chart-heading span{display:block}.chart-heading b{font-size:10px}.chart-heading span{color:var(--muted);font-size:7px}.movement-pill{padding:5px 7px;border-radius:7px;background:var(--green-soft);color:var(--green)!important}.trend-chart{height:160px;margin-top:8px}.trend-chart svg{width:100%;height:100%}.chart-grid line{stroke:var(--line)}.trend-area{fill:url(#chartArea)}.trend-line{fill:none;stroke:#2385ff;stroke-width:3}.trend-dot{fill:#2385ff;stroke:#fff;stroke-width:1.5}.chart-label{fill:var(--muted);font-size:8px}.history-list{max-height:190px;overflow:auto}.history-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:9px;border-bottom:1px solid var(--line);font-size:8px}.history-row span{color:var(--muted)}.empty-tab{display:grid;place-items:center;align-content:center;height:180px;text-align:center;color:var(--muted)}.empty-tab span{font-size:28px}.empty-tab b{margin-top:7px;color:var(--text);font-size:10px}.empty-tab p{max-width:290px;font-size:8px;line-height:1.45}.source-info{color:var(--muted);font-size:9px;line-height:1.6}.station-details{padding-top:10px;border-top:1px solid var(--line)}.detail-title{display:flex;justify-content:space-between;font-size:9px}.detail-title a{color:#5ca6ff;font-size:7px}.station-details dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0 0}.station-details dl div{display:grid;grid-template-columns:75px 1fr;gap:6px}.station-details dt{color:var(--muted);font-size:7px}.station-details dd{margin:0;text-align:right;font-size:7px}
+.important-panel{padding:13px}.important-panel h3{margin:0 0 10px;font-size:11px}.important-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.important-grid article{display:flex;gap:7px;align-items:flex-start;padding:9px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02)}.important-grid span{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:rgba(43,121,255,.12);color:#6eaaff}.important-grid span.yellow{color:var(--yellow);background:var(--yellow-soft)}.important-grid span.green{color:var(--green);background:var(--green-soft)}.important-grid span.purple{color:var(--purple);background:rgba(154,108,255,.12)}.important-grid p{margin:0;font-size:7px;line-height:1.4;color:#c7d3df}
+.go-live-panel{margin-top:12px;padding:14px}.go-live-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.go-live-heading>div{display:flex;align-items:center;gap:10px}.go-live-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:rgba(43,121,255,.15);color:#65a9ff;font-size:18px}.go-live-heading h2,.go-live-heading p{margin:0}.go-live-heading h2{font-size:14px}.go-live-heading p{margin-top:3px;color:var(--muted);font-size:8px}.readiness-score{padding:6px 9px;border-radius:999px;background:var(--yellow-soft);color:var(--yellow);font-size:8px;font-weight:800}.checklist-grid{display:grid;grid-template-columns:repeat(9,minmax(120px,1fr));gap:8px;margin-top:13px;overflow-x:auto;padding-bottom:5px}.checklist-grid article{min-height:70px;display:grid;grid-template-columns:26px 1fr;gap:7px;padding:9px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02)}.checklist-grid article>span{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:900}.checklist-grid article.pending>span{background:var(--yellow-soft);color:var(--yellow)}.checklist-grid b,.checklist-grid small{display:block}.checklist-grid b{font-size:8px}.checklist-grid small{margin-top:4px;color:var(--muted);font-size:7px;line-height:1.35}.launch-recommendations{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.launch-recommendations h3{margin:0;font-size:10px}.launch-recommendations ul{margin:7px 0 0;padding-left:17px;color:var(--muted);font-size:8px;line-height:1.55}
+.toast-region{position:fixed;right:15px;bottom:15px;z-index:1000;display:grid;gap:8px}.toast{min-width:260px;max-width:360px;padding:11px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:9px;background:var(--panel);box-shadow:var(--shadow)}.toast b,.toast span{display:block}.toast b{font-size:10px}.toast span{margin-top:3px;color:var(--muted);font-size:8px}.mobile-overlay{display:none}
+@keyframes shimmer{to{background-position:-200% 0}}@keyframes waveShift{to{stroke-dashoffset:-40}}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1320px){.dashboard-grid{grid-template-columns:minmax(0,1.45fr) minmax(390px,.8fr)}.insight-grid{grid-template-columns:1fr 1fr}.weather-card{grid-column:1/-1}.metric-card{grid-template-columns:40px 1fr;padding:12px}.metric-icon{width:40px;height:40px}.important-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:1050px){.app-shell{grid-template-columns:1fr}.sidebar{position:fixed;left:-235px;width:218px;transition:left .25s ease}.sidebar.open{left:0}.menu-button{display:grid}.mobile-overlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.48)}.mobile-overlay.open{display:block}.dashboard-grid{grid-template-columns:1fr}.station-column{grid-template-columns:1fr}.latest-alerts-panel{order:-1}.topbar-tools .region-select{display:none}.checklist-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:720px){.main-area{padding:0 7px 16px}.topbar{min-height:66px}.page-heading h1{font-size:22px}.page-heading p,.time-chip,.live-chip{display:none}.metric-grid{grid-template-columns:1fr 1fr}.metric-card{min-height:88px}.vector-map{height:410px}.insight-grid{grid-template-columns:1fr}.weather-card{grid-column:auto}.weather-overview{grid-template-columns:1fr}.weather-kpis{grid-template-columns:1fr 1fr}.weather-kpis div:nth-child(2){border-right:0}.weather-kpis div:nth-child(-n+2){border-bottom:1px solid var(--line)}.level-river-grid{grid-template-columns:1fr}.current-reading{display:grid;grid-template-columns:1fr 1fr}.current-reading>span,.current-reading>small{grid-column:1/-1}.riverbed-visual{height:230px}.important-grid{grid-template-columns:1fr 1fr}.launch-recommendations{grid-template-columns:1fr}.checklist-grid{grid-template-columns:1fr 1fr}.filter-drawer{grid-template-columns:1fr}.panel-heading-row{align-items:flex-start;flex-direction:column}.station-search{width:100%}.station-search input{width:100%}.station-table-wrap th:nth-child(2),.station-table-wrap td:nth-child(2),.station-table-wrap th:nth-child(6),.station-table-wrap td:nth-child(6){display:none}}
+@media(max-width:440px){.metric-grid{grid-template-columns:1fr}.topbar-tools{gap:5px}.top-icon{min-width:38px;height:38px}.region-select{display:none}.important-grid,.checklist-grid{grid-template-columns:1fr}.station-details dl{grid-template-columns:1fr}.toast-region{left:8px;right:8px}.toast{min-width:0;max-width:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+/* Production UI overrides */
+.skip-link{position:fixed;left:12px;top:-50px;z-index:3000;padding:9px 12px;border-radius:8px;background:#fff;color:#07111f;font-weight:800}.skip-link:focus{top:12px}
+.dot.no-data{background:#72879c}
+.station-marker{width:28px;height:28px;padding:0;border:0;background:transparent!important;color:var(--marker-color)!important;box-shadow:none;isolation:isolate}
+.station-marker .marker-core{position:absolute;inset:6px;border:3px solid #071727;border-radius:50%;background:var(--marker-color);box-shadow:0 0 0 3px color-mix(in srgb,var(--marker-color) 90%,transparent),0 0 16px var(--marker-color)}
+.station-marker.selected{width:36px;height:36px;border:0}.station-marker.selected .marker-core{inset:7px;border-width:4px;box-shadow:0 0 0 5px color-mix(in srgb,var(--marker-color) 72%,transparent),0 0 22px var(--marker-color)}
+.station-marker.stale .marker-core{opacity:.55}.station-marker.stale::after{content:"";position:absolute;right:1px;top:1px;width:7px;height:7px;border-radius:50%;background:#a7b4c2;border:2px solid #071727}
+.station-marker .marker-label{left:30px;top:3px;min-width:150px;text-align:left;z-index:9}.station-marker .marker-label b,.station-marker .marker-label small{display:block}.station-marker .marker-label small{margin-top:2px;color:#9fb1c2;font-size:7px}
+.weather-icon-static{width:54px;height:54px;display:grid;place-items:center;flex:0 0 auto;border-radius:15px;background:linear-gradient(145deg,rgba(78,164,255,.18),rgba(20,82,148,.12));font-size:34px;filter:drop-shadow(0 7px 12px rgba(35,126,222,.2))}
+.weather-symbol-static{height:32px;display:grid;place-items:center;margin:4px auto;font-size:22px}
+.hour-card{min-height:118px}.hour-card em{display:block;margin-top:3px;color:#9fb1c2;font-size:7px;font-style:normal}
+.release-row{color:inherit;text-decoration:none}.release-row:hover{background:rgba(43,121,255,.05)}
+.all-clear{display:grid;grid-template-columns:32px 1fr;gap:9px;align-items:center;padding:15px}.all-clear>span{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:900}.all-clear b,.all-clear small{display:block}.all-clear small{margin-top:3px;color:var(--muted);font-size:8px}
+.alert-item{cursor:pointer}.alert-item>i{width:9px;height:9px;border-radius:50%;background:var(--alert-color);box-shadow:0 0 0 4px color-mix(in srgb,var(--alert-color) 15%,transparent)}
+.stale-text{color:var(--yellow)!important}
+.riverbed-visual{height:270px;overflow:hidden}.riverbed-svg{display:block;width:100%;height:100%}.riverbed-svg .river-scale{font-size:10px;fill:rgba(220,235,248,.55)}
+.threshold-svg-line line{stroke-width:2;stroke-dasharray:8 6}.threshold-svg-line text{font-size:10px;font-weight:700}.threshold-svg-line.hfl line,.threshold-svg-line.hfl text{stroke:var(--red);fill:var(--red)}.threshold-svg-line.danger line,.threshold-svg-line.danger text{stroke:var(--orange);fill:var(--orange)}.threshold-svg-line.warning line,.threshold-svg-line.warning text{stroke:var(--yellow);fill:var(--yellow)}
+.current-svg-tag line{stroke:#75b7ff;stroke-width:2}.current-svg-tag rect{fill:#246ee9}.current-svg-tag text{fill:#fff;font-size:10px;font-weight:800}.water-body{transition:d .55s ease}.wave-line{animation:waveShift 1.8s linear infinite}
+.threshold-warning{position:absolute;left:12px;right:12px;bottom:10px;padding:7px 9px;border:1px solid rgba(245,186,34,.32);border-radius:7px;background:rgba(10,25,43,.88);color:var(--yellow);font-size:8px;text-align:center}
+.forecast-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.forecast-heading b,.forecast-heading span{display:block}.forecast-heading b{font-size:10px}.forecast-heading>div>span{margin-top:2px;color:var(--muted);font-size:7px}.source-pill.official{background:rgba(154,108,255,.16);color:#bca4ff}.source-pill.derived{background:rgba(88,199,255,.12);color:#72d3ff}.forecast-chart{height:170px;margin-top:8px}.forecast-chart svg{width:100%;height:100%}.forecast-message{margin-top:8px;padding:8px;border-left:3px solid var(--blue);border-radius:5px;background:rgba(43,121,255,.06);color:var(--muted);font-size:8px;line-height:1.45}.chart-threshold line{stroke-width:1.5;stroke-dasharray:6 5}.chart-threshold text{font-size:7px}.chart-threshold.warning line,.chart-threshold.warning text{stroke:var(--yellow);fill:var(--yellow)}.chart-threshold.danger line,.chart-threshold.danger text{stroke:var(--orange);fill:var(--orange)}.chart-threshold.hfl line,.chart-threshold.hfl text{stroke:var(--red);fill:var(--red)}
+.history-row i.up{color:var(--yellow)}.history-row i.down{color:var(--green)}
+.operations-panel{margin-top:12px;padding:14px}.operations-panel code{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.06);color:#acd0ff;font-size:.95em}
+.site-footer{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 5px 2px;color:var(--muted);font-size:8px}.site-footer b,.site-footer span{display:block}.site-footer b{color:var(--text);font-size:10px}.site-footer nav{display:flex;gap:14px}.site-footer a{color:#6caeff;text-decoration:none}.site-footer a:hover{text-decoration:underline}
+.loading-message,.empty-message,.chart-placeholder{display:grid;place-items:center;min-height:80px;color:var(--muted);font-size:9px;text-align:center}.source-pill{white-space:nowrap}
+@media(max-width:720px){.riverbed-visual{height:250px}.riverbed-svg{min-width:620px;transform:translateX(-20px)}.site-footer{display:grid}.site-footer nav{flex-wrap:wrap}.current-reading strong span{font-size:30px}}
+.legal-page{width:min(760px,calc(100% - 28px));margin:40px auto}.legal-page>a{display:inline-block;margin-bottom:14px;color:#6caeff;text-decoration:none}.legal-page .panel{padding:26px}.legal-page h1{margin:8px 0 18px;font-size:28px}.legal-page p{color:var(--muted);font-size:13px;line-height:1.7}.legal-page p strong{color:var(--text)}
+.level-river-grid{grid-template-columns:1fr!important}.current-reading{display:grid!important;grid-template-columns:1fr auto!important;column-gap:18px;align-items:end;padding:10px 4px 13px!important}.current-reading>span{grid-column:1}.current-reading>strong{grid-column:1;grid-row:2/4;margin:8px 0 0!important}.current-reading>b{grid-column:2;grid-row:2;align-self:end;text-align:right}.current-reading>small{grid-column:2;grid-row:3;margin-top:4px!important;text-align:right}.riverbed-visual{height:220px}.riverbed-svg{width:100%;height:100%}.threshold-svg-line text{font-size:9px}.current-svg-tag text{font-size:9px}.latest-alerts-panel .alert-item{display:grid!important;grid-template-columns:10px 1fr auto!important;gap:10px!important;align-items:center}.latest-alerts-panel .alert-item>i{display:block}.latest-alerts-panel .alert-item time{text-align:right;white-space:nowrap}.latest-alerts-panel .alert-item div b,.latest-alerts-panel .alert-item div small{display:block}.latest-alerts-panel .alert-item div small{margin-top:2px}
+@media(max-width:720px){.riverbed-visual{height:205px}.riverbed-svg{min-width:0!important;transform:none!important}.current-reading{grid-template-columns:1fr!important}.current-reading>strong,.current-reading>b,.current-reading>small,.current-reading>span{grid-column:1!important;text-align:left!important}.current-reading>b{grid-row:auto}.current-reading>small{grid-row:auto}}
+.latest-alerts-panel .alert-item::before{display:none!important;content:none!important}
+
+/* Production release overrides */
+.threshold-svg-line line{stroke-width:2.4;stroke-dasharray:9 7}
+.threshold-svg-line text{font-size:11px;font-weight:800;text-anchor:start;paint-order:stroke;stroke:#0b1b2d;stroke-width:3px;stroke-linejoin:round}
+.current-svg-tag line{stroke:#75b7ff;stroke-width:2.5}
+.current-svg-tag rect{fill:#246ee9;stroke:#75b7ff;stroke-width:1}
+.current-svg-tag text{fill:#fff;font-size:11px;font-weight:850;paint-order:stroke;stroke:#246ee9;stroke-width:2px}
+.riverbed-svg{overflow:visible}
+@media(max-width:720px){.riverbed-svg{min-width:0!important;transform:none!important}.threshold-svg-line text{font-size:10px}.current-svg-tag text{font-size:10px}}
+
+.threshold-svg-line .threshold-leader{fill:none;stroke-width:1.5;stroke-dasharray:3 3;opacity:.85}
+
+.threshold-svg-line .threshold-label-bg{fill:#0a192a;stroke-width:1.2;opacity:.96}
+.threshold-svg-line.hfl .threshold-label-bg{stroke:var(--red)}
+.threshold-svg-line.danger .threshold-label-bg{stroke:var(--orange)}
+.threshold-svg-line.warning .threshold-label-bg{stroke:var(--yellow)}
+
+.threshold-svg-line text{font-size:17px!important;stroke-width:4px!important}
+.current-svg-tag text{font-size:15px!important;stroke-width:3px!important}
+</style>
 </head>
 <body>
+  <a class="skip-link" href="#overview">Skip to dashboard</a>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand-row">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 40 48"><path d="M20 2C15 12 5 23 5 32a15 15 0 0 0 30 0C35 23 25 12 20 2Z" fill="url(#drop)"/><path d="M12 32c2.2 5.4 7.2 7.6 12.8 5.2" fill="none" stroke="#dff5ff" stroke-width="2.5" stroke-linecap="round"/><defs><linearGradient id="drop" x1="8" y1="5" x2="31" y2="43"><stop stop-color="#67ddff"/><stop offset="1" stop-color="#1e5fff"/></linearGradient></defs></svg>
         </div>
-        <div class="brand-copy"><strong>FloodWatch</strong><span>Jammu & Kashmir</span></div>
-        <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close navigation">x</button>
+        <div class="brand-copy"><strong>FloodWatch</strong></div>
       </div>
 
       <nav class="primary-nav" aria-label="Primary navigation">
-        <button class="nav-item active" data-scroll="overview"><span class="nav-icon">⌂</span><b>Overview</b></button>
-        <button class="nav-item" data-scroll="mapCard"><span class="nav-icon">◇</span><b>Live Map</b></button>
-        <button class="nav-item" data-scroll="stationList"><span class="nav-icon">≋</span><b>Stations</b></button>
-        <button class="nav-item" data-scroll="latestAlerts"><span class="nav-icon">△</span><b>Alerts</b><i id="navAlertCount" class="nav-count hidden">0</i></button>
-        <button class="nav-item" data-scroll="rainfallCard"><span class="nav-icon">☁</span><b>Rainfall</b></button>
-        <button class="nav-item" data-scroll="releaseCard"><span class="nav-icon">♒</span><b>Releases</b></button>
-        <button class="nav-item" data-scroll="stationList"><span class="nav-icon">□</span><b>Reports</b></button>
-        <button class="nav-item" data-scroll="safetyCard"><span class="nav-icon">◇</span><b>Safety & Tips</b></button>
-        <button class="nav-item" data-scroll="helpCard"><span class="nav-icon">⌂</span><b>Shelters</b></button>
-        <button class="nav-item" data-scroll="helpCard"><span class="nav-icon">◉</span><b>Contacts</b></button>
+        <button class="nav-item active" data-scroll="overview"><span>⌂</span><b>Overview</b></button>
+        <button class="nav-item" data-scroll="mapCard"><span>◇</span><b>Live Map</b></button>
+        <button class="nav-item" data-scroll="stationList"><span>≋</span><b>Stations</b></button>
+        <button class="nav-item" data-scroll="latestAlerts"><span>△</span><b>Alerts</b><i id="navAlertCount" class="nav-count hidden">0</i></button>
+        <button class="nav-item" data-scroll="weatherCard"><span>☁</span><b>Rainfall &amp; Weather</b></button>
+        <button class="nav-item" data-scroll="releaseCard"><span>♒</span><b>Releases</b></button>
+        <button class="nav-item" data-scroll="safetyCard"><span>◇</span><b>Safety &amp; Tips</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span>⌂</span><b>Shelters</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span>◉</span><b>Contacts</b></button>
       </nav>
 
       <div class="sidebar-spacer"></div>
-
       <section class="system-card">
         <div class="system-card-title"><b>System Status</b><span>⌄</span></div>
-        <div class="system-ok"><i></i><span id="systemStatusText">Connecting to live source</span></div>
+        <div class="system-ok"><i></i><span id="systemStatusText">Connecting to live sources</span></div>
         <svg class="system-spark" viewBox="0 0 180 42" aria-hidden="true"><path d="M0 31 L12 29 L23 32 L34 21 L45 30 L57 25 L68 31 L79 18 L90 26 L102 12 L113 29 L124 20 L136 23 L147 15 L158 25 L169 18 L180 22" fill="none" stroke="#24d47d" stroke-width="2"/></svg>
       </section>
-
       <div class="sidebar-meta">
         <span>Last Updated</span><strong id="sidebarUpdated">Waiting for data</strong>
-        <span>Data Source</span><strong id="sidebarSource">J&K Flood Early Warning System</strong>
-        <a id="learnMoreLink" href="#stationList">Learn More <span>›</span></a>
+        <span>River Data Source</span><strong id="sidebarSource">J&amp;K Flood Early Warning System</strong>
+        <span>Weather Source</span><strong id="weatherSourceSide">Open-Meteo</strong>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
         <button class="icon-button menu-button" id="menuButton" aria-label="Open navigation">☰</button>
-        <div class="page-heading">
-          <h1>Flood Monitoring Dashboard</h1>
-          <p>Real-time river levels, rainfall and flood situation across J&K</p>
-        </div>
+        <div class="page-heading"><h1>Dashboard</h1><p>Real-time river levels, rainfall and flood situation across J&amp;K</p></div>
         <div class="topbar-tools">
-          <label class="region-select"><span class="sr-only">Region</span><select aria-label="Selected region"><option>Jammu & Kashmir</option></select></label>
-          <div class="weather-chip" aria-label="Interface status"><span class="weather-symbol">◒</span><div><b>Live</b><small>Monitoring feed</small></div></div>
-          <button class="top-icon" id="refreshButton" title="Refresh data"><span id="refreshGlyph">↻</span><i id="refreshCountdown">03:00</i></button>
-          <button class="top-icon notification-button" title="Active alerts"><span>♢</span><i id="headerAlertCount">0</i></button>
-          <div class="profile-chip"><span class="avatar">FW</span><div><b>Public View</b><small>Live dashboard</small></div><span>⌄</span></div>
+          <label class="region-select"><span class="sr-only">Region</span><select aria-label="Selected region"><option>Jammu &amp; Kashmir</option></select></label>
+          <div class="live-chip"><span class="live-dot"></span><div><b>Live</b><small>Monitoring feed</small></div></div>
+          <div class="time-chip"><span>◷</span><div><b id="headerTime">--:--</b><small id="headerFreshness">Updating</small></div></div>
+          <button class="top-icon" id="refreshButton" title="Refresh data" aria-label="Refresh data"><span id="refreshGlyph">↻</span><i id="refreshCountdown">03:00</i></button>
+          <button class="top-icon" id="themeButton" title="Toggle display theme" aria-label="Toggle display theme"><span>☼</span></button>
         </div>
       </header>
 
@@ -68,18 +287,12 @@
       <section class="dashboard-grid" id="overview">
         <div class="overview-column">
           <section class="metric-grid" id="metricGrid" aria-label="Flood monitoring summary">
-            <article class="metric-card loading"></article>
-            <article class="metric-card loading"></article>
-            <article class="metric-card loading"></article>
-            <article class="metric-card loading"></article>
+            <article class="metric-card loading"></article><article class="metric-card loading"></article><article class="metric-card loading"></article><article class="metric-card loading"></article>
           </section>
 
           <section class="panel map-panel" id="mapCard">
             <div class="map-tabs">
-              <div class="segmented-control" role="tablist" aria-label="Map display">
-                <button class="active" type="button">River Map</button>
-                <button type="button" id="districtViewButton">District View</button>
-              </div>
+              <div class="segmented-control" role="tablist" aria-label="Map display"><button class="active">River Map</button><button id="districtViewButton">District View</button></div>
               <button class="filter-button" id="filterToggle"><span>≡</span> Filters</button>
             </div>
             <div class="filter-drawer hidden" id="filterDrawer">
@@ -88,191 +301,607 @@
               <label>Search<input id="mapSearch" type="search" placeholder="Station or river"></label>
               <button id="resetFilters">Reset</button>
             </div>
-            <div class="vector-map" id="map" aria-label="Interactive map of river monitoring stations">
+            <div class="vector-map" id="map" aria-label="Interactive schematic map of river monitoring stations">
               <svg class="map-art" viewBox="0 0 960 540" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b2237"/><stop offset="1" stop-color="#071728"/></linearGradient>
-                  <radialGradient id="ridge" cx="50%" cy="50%" r="50%"><stop stop-color="#20384d" stop-opacity=".78"/><stop offset="1" stop-color="#0a1b2c" stop-opacity="0"/></radialGradient>
-                  <filter id="softGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                </defs>
+                <defs><linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b2237"/><stop offset="1" stop-color="#071728"/></linearGradient><radialGradient id="ridge" cx="50%" cy="50%" r="50%"><stop stop-color="#20384d" stop-opacity=".78"/><stop offset="1" stop-color="#0a1b2c" stop-opacity="0"/></radialGradient><filter id="softGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
                 <rect width="960" height="540" fill="url(#mapBg)"/>
-                <g opacity=".72">
-                  <ellipse cx="185" cy="90" rx="230" ry="120" fill="url(#ridge)"/>
-                  <ellipse cx="715" cy="125" rx="270" ry="135" fill="url(#ridge)"/>
-                  <ellipse cx="520" cy="410" rx="360" ry="145" fill="url(#ridge)"/>
-                </g>
-                <g class="terrain-lines" fill="none">
-                  <path d="M-50 92 C90 20 180 38 315 118 S550 183 720 72 S950 90 1010 35"/>
-                  <path d="M-20 142 C105 76 205 82 330 152 S575 214 745 106 S930 118 1000 88"/>
-                  <path d="M-30 405 C120 310 275 345 405 432 S675 488 820 364 S955 348 1010 310"/>
-                  <path d="M120 540 C205 423 335 382 458 431 S686 480 862 386"/>
-                  <path d="M680 -20 C735 95 795 152 910 195"/>
-                </g>
-                <g class="district-lines" fill="none">
-                  <path d="M235 40 C285 110 245 178 318 230 S430 320 365 424"/>
-                  <path d="M512 18 C480 120 530 202 486 286 S507 414 575 522"/>
-                  <path d="M750 30 C690 100 704 190 660 252 S690 395 780 495"/>
-                  <path d="M80 264 C220 240 310 280 420 248 S650 215 865 265"/>
-                </g>
-                <g class="river-network" fill="none" filter="url(#softGlow)">
-                  <path d="M116 127 C230 148 298 190 365 228 C424 261 480 257 540 290 C615 331 676 331 802 415"/>
-                  <path d="M270 105 C310 149 338 182 365 228"/>
-                  <path d="M404 84 C400 145 393 190 365 228"/>
-                  <path d="M548 116 C518 190 511 238 540 290"/>
-                  <path d="M690 155 C622 218 596 250 540 290"/>
-                  <path d="M250 338 C342 322 430 312 540 290"/>
-                  <path d="M553 290 C596 376 640 408 680 486"/>
-                  <path d="M365 228 C328 274 305 316 250 338"/>
-                </g>
-                <g class="map-place-labels">
-                  <text x="86" y="96">Kupwara</text><text x="162" y="174">Baramulla</text><text x="316" y="122">Bandipora</text><text x="463" y="173">Ganderbal</text><text x="390" y="242">Srinagar</text><text x="370" y="294">Pulwama</text><text x="518" y="347">Anantnag</text><text x="610" y="410">Kulgam</text><text x="722" y="446">Kishtwar</text><text x="158" y="400">Rajouri</text><text x="82" y="497">Jammu</text>
-                </g>
+                <g opacity=".72"><ellipse cx="185" cy="90" rx="230" ry="120" fill="url(#ridge)"/><ellipse cx="715" cy="125" rx="270" ry="135" fill="url(#ridge)"/><ellipse cx="520" cy="410" rx="360" ry="145" fill="url(#ridge)"/></g>
+                <g class="terrain-lines" fill="none"><path d="M-50 92 C90 20 180 38 315 118 S550 183 720 72 S950 90 1010 35"/><path d="M-20 142 C105 76 205 82 330 152 S575 214 745 106 S930 118 1000 88"/><path d="M-30 405 C120 310 275 345 405 432 S675 488 820 364 S955 348 1010 310"/><path d="M120 540 C205 423 335 382 458 431 S686 480 862 386"/></g>
+                <g class="district-lines" fill="none"><path d="M235 40 C285 110 245 178 318 230 S430 320 365 424"/><path d="M512 18 C480 120 530 202 486 286 S507 414 575 522"/><path d="M750 30 C690 100 704 190 660 252 S690 395 780 495"/><path d="M80 264 C220 240 310 280 420 248 S650 215 865 265"/></g>
+                <g class="river-network" fill="none" filter="url(#softGlow)"><path d="M116 127 C230 148 298 190 365 228 C424 261 480 257 540 290 C615 331 676 331 802 415"/><path d="M270 105 C310 149 338 182 365 228"/><path d="M404 84 C400 145 393 190 365 228"/><path d="M548 116 C518 190 511 238 540 290"/><path d="M690 155 C622 218 596 250 540 290"/><path d="M250 338 C342 322 430 312 540 290"/><path d="M553 290 C596 376 640 408 680 486"/><path d="M365 228 C328 274 305 316 250 338"/></g>
+                <g class="map-place-labels"><text x="86" y="96">Kupwara</text><text x="162" y="174">Baramulla</text><text x="316" y="122">Bandipora</text><text x="463" y="173">Ganderbal</text><text x="390" y="242">Srinagar</text><text x="370" y="294">Pulwama</text><text x="518" y="347">Anantnag</text><text x="610" y="410">Kulgam</text><text x="722" y="446">Kishtwar</text><text x="158" y="400">Rajouri</text></g>
               </svg>
               <div class="map-controls" aria-hidden="true"><button>+</button><button>−</button><button>◎</button></div>
-              <div class="map-legend" id="mapLegend"><b>Legend</b><span><i class="dot normal"></i>Normal</span><span><i class="dot warning"></i>Be careful</span><span><i class="dot danger"></i>High risk</span><span><i class="dot extreme"></i>Very high risk</span><span><i class="dot no-data"></i>No data</span></div>
+              <div class="map-legend"><b>Legend</b><span><i class="dot normal"></i>Normal</span><span><i class="dot warning"></i>Be careful</span><span><i class="dot danger"></i>High risk</span><span><i class="dot extreme"></i>Very high risk</span><span><i class="dot no-data"></i>No data</span></div>
               <div class="station-marker-layer" id="stationMarkerLayer"></div>
-              <button class="view-all-button" id="viewAllStations">View All Stations <span>›</span></button>
+              <button class="view-all-button" data-scroll="stationList">View All Stations <span>›</span></button>
             </div>
           </section>
 
           <section class="insight-grid">
-            <article class="panel insight-card" id="rainfallCard">
-              <div class="insight-heading"><span>Rainfall (24 Hours)</span><button data-scroll="rainfallCard">•••</button></div>
-              <div class="rainfall-primary"><span class="rain-icon">☂</span><div><strong id="rainfallPrimary">—</strong><small id="rainfallPrimaryName">Latest reporting station</small></div></div>
-              <div class="mini-bars" id="miniRainBars" aria-label="Rainfall observations"></div>
-              <button class="text-link" id="rainfallMore">View Rainfall Data <span>›</span></button>
+            <article class="panel weather-card" id="weatherCard">
+              <div class="insight-heading"><span>Rainfall &amp; Weather Forecast</span><div class="source-pill" id="weatherSourcePill">Open-Meteo</div></div>
+              <div class="weather-overview">
+                <div class="current-weather"><div class="weather-icon-static" id="currentWeatherIcon" aria-hidden="true">☁</div><div><strong id="weatherTemp">—</strong><b id="weatherCondition">Loading forecast</b><small id="weatherPlace">Selected station</small></div></div>
+                <div class="weather-kpis"><div><strong id="weatherRain">—</strong><span>Precipitation</span></div><div><strong id="weatherHumidity">—</strong><span>Humidity</span></div><div><strong id="weatherWind">—</strong><span>Wind</span></div><div><strong id="weatherPressure">—</strong><span>Pressure</span></div></div>
+              </div>
+              <div class="hourly-header"><b>Hourly forecast</b><span>Temperature, rain amount and probability</span></div>
+              <div class="hourly-forecast" id="hourlyForecast"><div class="loading-message">Loading hourly weather…</div></div>
+              <div class="weather-note"><span>Weather is contextual guidance. River risk is determined from official station readings and thresholds.</span><button id="refreshWeather">Refresh weather</button></div>
             </article>
 
             <article class="panel insight-card" id="releaseCard">
-              <div class="insight-heading"><span>Reservoir Releases</span><button>•••</button></div>
-              <div class="release-summary"><strong>Source adapter not connected</strong><small>River gauges are live; reservoir-release data requires an additional official feed.</small></div>
-              <div class="release-row"><span class="release-icon">♒</span><div><b>Baglihar Dam</b><small>Awaiting verified feed</small></div><strong>—</strong></div>
-              <div class="release-row"><span class="release-icon">♒</span><div><b>Salal Dam</b><small>Awaiting verified feed</small></div><strong>—</strong></div>
-              <button class="text-link">Data integration status <span>›</span></button>
-            </article>
-
-            <article class="panel insight-card" id="latestAlerts">
-              <div class="insight-heading"><span>Latest Alerts</span><button>•••</button></div>
-              <div class="alert-list" id="alertList"><div class="empty-message">Loading river conditions…</div></div>
-              <button class="text-link" id="viewAllAlerts">View All Alerts <span>›</span></button>
+              <div class="insight-heading"><span>Reservoir Releases</span><div class="source-pill" id="releaseSourcePill">Source status</div></div>
+              <div id="releaseContent"><div class="release-summary"><strong>Checking configured feed</strong><small>Only verified release data is displayed.</small></div></div>
+              <a class="text-link" href="#" target="_blank" rel="noopener">Source status <span>›</span></a>
             </article>
 
             <article class="panel insight-card" id="helpCard">
-              <div class="insight-heading"><span>Helpful Links</span><button>•••</button></div>
-              <button class="help-link green"><span>⌂</span>Nearby Shelters</button>
-              <button class="help-link blue"><span>☎</span>Emergency Contacts</button>
-              <button class="help-link purple"><span>▤</span>Official Bulletins</button>
+              <div class="insight-heading"><span>Helpful Links</span></div>
+              <button class="help-link green" data-scroll="stationList"><span>⌂</span>Find Nearby Stations</button><a class="help-link blue" href="tel:112"><span>☎</span>Emergency 112</a><a class="help-link purple" href="https://kashmirfloodwatch.com/" target="_blank" rel="noopener"><span>▤</span>Official Flood Portal</a><button class="help-link dark" data-scroll="safetyCard"><span>◎</span>Safety Guidance</button>
               <div class="emergency-strip">In case of emergency, call <strong>112</strong></div>
             </article>
           </section>
 
-          <section class="panel condition-panel" id="safetyCard">
-            <div class="condition-intro">
-              <h2>How is your area today?</h2>
-              <p>Check river levels and stay safe.</p>
-              <div class="valley-art" aria-hidden="true">
-                <span class="mountain-a"></span><span class="mountain-b"></span><span class="valley-river"></span><i class="home-one">⌂</i><i class="home-two">⌂</i>
-              </div>
-            </div>
-            <div class="condition-tile normal"><span>✓</span><div><b>Normal</b><small>Safe to carry on</small><strong id="normalCount">0 Stations</strong></div></div>
-            <div class="condition-tile warning"><span>!</span><div><b>Be Careful</b><small>Be alert, stay informed</small><strong id="warningCount">0 Stations</strong></div></div>
-            <div class="condition-tile danger"><span>▲</span><div><b>High Risk</b><small>Take precautions</small><strong id="dangerCount">0 Stations</strong></div></div>
-            <div class="condition-tile extreme"><span>♒</span><div><b>Very High Risk</b><small>Take action</small><strong id="extremeCount">0 Stations</strong></div></div>
-          </section>
-
           <section class="panel stations-panel" id="stationList">
-            <div class="panel-heading-row"><div><h2>River Stations</h2><p>Live observations sorted by current risk.</p></div><label class="station-search"><span>⌕</span><input id="stationSearch" type="search" placeholder="Search a station, district or river"></label></div>
+            <div class="panel-heading-row"><div><h2>River Stations</h2><p>Live observations sorted by current risk.</p></div><label class="station-search"><span>⌕</span><input id="stationSearch" type="search" placeholder="Search station, district or river"></label></div>
             <div class="station-table-wrap"><table><thead><tr><th>Station</th><th>District</th><th>River</th><th>Level</th><th>Condition</th><th>Observed</th></tr></thead><tbody id="stationTableBody"><tr><td colspan="6">Loading stations…</td></tr></tbody></table></div>
           </section>
         </div>
 
         <aside class="station-column">
-          <section class="panel station-detail-panel" id="stationPanel">
-            <div class="station-header">
-              <div><h2 id="stationName">Select a river station</h2><p id="stationUpdated">Waiting for live data</p></div>
-              <div class="station-header-actions"><span class="risk-badge no-data" id="riskBadge">No data</span><button class="icon-button" id="followStation" title="Follow station">☆</button><button class="icon-button" title="More options">•••</button></div>
-            </div>
+          <section class="panel latest-alerts-panel" id="latestAlerts">
+            <div class="alerts-header"><div><h2>Latest Alerts</h2><p>Most recent threshold events and monitoring changes.</p></div><button id="viewAllAlerts">View all alerts ›</button></div>
+            <div class="alert-list" id="alertList"><div class="empty-message">Loading river conditions…</div></div>
+          </section>
 
+          <section class="panel station-detail-panel" id="stationPanel">
+            <div class="station-header"><div><h2 id="stationName">Select a river station</h2><p id="stationUpdated">Waiting for live data</p></div><div class="station-header-actions"><span class="risk-badge no-data" id="riskBadge">No data</span><button class="icon-button" id="followStation" title="Follow station">☆</button><button class="icon-button" title="More options">•••</button></div></div>
             <div class="station-content">
               <div class="level-river-grid">
-                <div class="current-reading">
-                  <span>Current Water Level</span>
-                  <strong id="currentLevel"><span>—</span><small></small></strong>
-                  <b id="trendText">Waiting for readings</b>
-                  <small id="gaugeContext">Official gauge value</small>
-                </div>
-
-                <div class="riverbed-visual" id="riverbedVisual" aria-label="Animated river cross-section with warning, danger and highest-flood markings">
-                  <svg class="riverbed-svg" viewBox="0 0 620 355" preserveAspectRatio="none" role="img" aria-hidden="true">
+                <div class="current-reading"><span>Current Water Level</span><strong id="currentLevel"><span>—</span><small></small></strong><b id="trendText">Waiting for readings</b><small id="gaugeContext">Official gauge value</small></div>
+                <div class="riverbed-visual" id="riverbedVisual" aria-label="River cross-section with current water and thresholds">
+                  <svg class="riverbed-svg" viewBox="0 0 700 330" role="img" aria-labelledby="riverbedTitle riverbedDescription">
+                    <title id="riverbedTitle">River cross-section</title><desc id="riverbedDescription">Animated water level inside a river basin. Warning, danger and highest flood labels are on the left; the current reading is on the right.</desc>
                     <defs>
-                      <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6a27a"/><stop offset="1" stop-color="#6f4e36"/></linearGradient>
-                      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66dcff"/><stop offset=".45" stop-color="#1c8de8"/><stop offset="1" stop-color="#084997"/></linearGradient>
-                      <clipPath id="channelClip"><path d="M0 0 H620 V70 C545 70 525 100 495 166 C464 234 408 296 310 308 C212 296 156 234 125 166 C95 100 75 70 0 70 Z"/></clipPath>
-                      <filter id="waterGlow"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                      <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a47d"/><stop offset="1" stop-color="#725038"/></linearGradient>
+                      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#67dcff"/><stop offset=".45" stop-color="#1c8de8"/><stop offset="1" stop-color="#084997"/></linearGradient>
+                      <clipPath id="channelClip"><path d="M170 20 H530 V62 C492 62 472 90 457 138 C437 202 395 269 350 284 C305 269 263 202 243 138 C228 90 208 62 170 62 Z"/></clipPath>
+                      <mask id="landMask"><rect x="170" y="20" width="360" height="280" fill="white"/><path d="M170 20 H530 V62 C492 62 472 90 457 138 C437 202 395 269 350 284 C305 269 263 202 243 138 C228 90 208 62 170 62 Z" fill="black"/></mask>
                     </defs>
-                    <rect width="620" height="355" fill="#0b1b2d"/>
-                    <path fill="url(#soil)" fill-rule="evenodd" d="M0 0 H620 V355 H0 Z M0 0 H620 V70 C545 70 525 100 495 166 C464 234 408 296 310 308 C212 296 156 234 125 166 C95 100 75 70 0 70 Z"/>
-                    <path d="M0 70 C75 70 95 100 125 166 C156 234 212 296 310 308 C408 296 464 234 495 166 C525 100 545 70 620 70" fill="none" stroke="#e0c5a6" stroke-width="6"/>
-                    <path d="M24 82 C88 82 102 120 128 178" fill="none" stroke="rgba(73,46,29,.32)" stroke-width="3"/><path d="M596 82 C532 82 518 120 492 178" fill="none" stroke="rgba(73,46,29,.32)" stroke-width="3"/>
-                    <g clip-path="url(#channelClip)" filter="url(#waterGlow)">
-                      <path id="waterBody" class="water-body" d="M0 308 Q78 300 155 308 T310 308 T465 308 T620 308 L620 355 L0 355 Z" fill="url(#water)"/>
-                      <path id="waveBack" class="wave-line back" d="M0 313 Q35 306 70 313 T140 313 T210 313 T280 313 T350 313 T420 313 T490 313 T560 313 T630 313"/>
-                      <path id="waveFront" class="wave-line" d="M0 308 Q35 300 70 308 T140 308 T210 308 T280 308 T350 308 T420 308 T490 308 T560 308 T630 308"/>
-                      <circle class="foam" cx="225" cy="310" r="3"/><circle class="foam" cx="350" cy="306" r="2.5"/><circle class="foam" cx="430" cy="309" r="3.5"/>
-                    </g>
+                    <rect x="170" y="20" width="360" height="280" rx="10" fill="#091828"/>
+                    <rect x="170" y="20" width="360" height="280" fill="url(#soil)" mask="url(#landMask)"/>
+                    <path d="M170 62 C208 62 228 90 243 138 C263 202 305 269 350 284 C395 269 437 202 457 138 C472 90 492 62 530 62" fill="none" stroke="#e2c6a6" stroke-width="5"/>
+                    <g clip-path="url(#channelClip)"><path id="waterBody" class="water-body" d="M170 284 Q215 278 260 284 T350 284 T440 284 T530 284 L530 300 L170 300 Z" fill="url(#water)"/><path id="waveBack" class="wave-line back" d="M170 288 Q193 283 216 288 T262 288 T308 288 T354 288 T400 288 T446 288 T492 288 T530 288"/><path id="waveFront" class="wave-line" d="M170 284 Q193 278 216 284 T262 284 T308 284 T354 284 T400 284 T446 284 T492 284 T530 284"/></g>
+                    <g class="threshold-svg-line hfl" id="hflLine"><rect class="threshold-label-bg" x="6" y="30" width="136" height="46" rx="6"/><path class="threshold-leader" d="M138 50 L150 50"/><line x1="150" x2="530" y1="50" y2="50"/><text x="14" y="46">Highest flood</text><text id="hflLabel" x="14" y="60">—</text></g>
+                    <g class="threshold-svg-line danger" id="dangerLine"><rect class="threshold-label-bg" x="6" y="80" width="136" height="46" rx="6"/><path class="threshold-leader" d="M138 100 L150 100"/><line x1="150" x2="530" y1="100" y2="100"/><text x="14" y="96">Danger</text><text id="dangerLabel" x="14" y="110">—</text></g>
+                    <g class="threshold-svg-line warning" id="warningLine"><rect class="threshold-label-bg" x="6" y="130" width="136" height="46" rx="6"/><path class="threshold-leader" d="M138 150 L150 150"/><line x1="150" x2="530" y1="150" y2="150"/><text x="14" y="146">Warning</text><text id="warningLabel" x="14" y="160">—</text></g>
+                    <g class="current-svg-tag" id="currentLevelTag" transform="translate(530 200)"><line x1="0" x2="18" y1="0" y2="0"/><rect x="18" y="-17" width="150" height="34" rx="8"/><text x="93" y="5" text-anchor="middle">—</text></g>
                   </svg>
-                  <div class="river-scale"><span id="riverMax">—</span><span id="riverMidHigh">—</span><span id="riverMidLow">—</span><span id="riverMin">—</span></div>
-                  <div class="threshold-line hfl" id="hflLine"><span>Highest Flood Level</span><b id="hflLabel">—</b></div>
-                  <div class="threshold-line danger" id="dangerLine"><span>Danger Level</span><b id="dangerLabel">—</b></div>
-                  <div class="threshold-line warning" id="warningLine"><span>Warning Level</span><b id="warningLabel">—</b></div>
-                  <div class="current-level-tag" id="currentLevelTag">—</div>
+                  <div class="threshold-warning hidden" id="thresholdWarning">Verified thresholds are unavailable for this station.</div>
                 </div>
               </div>
-
               <div class="advisory-card" id="advisoryCard"><span class="advisory-icon">!</span><div><b>Advisory</b><p id="advisoryText">Select a station to see safety guidance.</p></div></div>
-
-              <div class="detail-tabs" role="tablist"><button class="active" data-tab="trend">Trend</button><button data-tab="forecast">Forecast</button><button data-tab="history">History</button><button data-tab="info">Info</button></div>
-
-              <div class="tab-panel active" data-panel="trend">
-                <div class="chart-heading"><div><b>Water Level Trend</b><span>Recent observations</span></div><span class="movement-pill" id="movementPill">—</span></div>
-                <div class="trend-chart" id="trendChart"><div class="chart-placeholder">Select a station to load its recent trend.</div></div>
-              </div>
-              <div class="tab-panel" data-panel="forecast"><div class="empty-tab"><span>◌</span><b>Forecast feed not connected</b><p>This MVP does not fabricate forecasts. Connect CWC or Google Flood Forecasting data here.</p></div></div>
-              <div class="tab-panel" data-panel="history"><div class="history-list" id="historyList"><div class="empty-message">No station selected.</div></div></div>
-              <div class="tab-panel" data-panel="info"><div class="source-info" id="sourceInfo"><p>Official station metadata will appear here.</p></div></div>
-
-              <div class="station-details">
-                <div class="detail-title"><b>Station Details</b><a id="officialSourceLink" href="#" target="_blank" rel="noopener">Official source ↗</a></div>
-                <dl>
-                  <div><dt>District</dt><dd id="detailDistrict">—</dd></div><div><dt>Longitude</dt><dd id="detailLongitude">—</dd></div>
-                  <div><dt>River</dt><dd id="detailRiver">—</dd></div><div><dt>Latitude</dt><dd id="detailLatitude">—</dd></div>
-                  <div><dt>Gauge zero</dt><dd id="detailGaugeZero">—</dd></div><div><dt>Official status</dt><dd id="detailOfficialStatus">—</dd></div>
-                </dl>
-              </div>
+              <div class="detail-tabs"><button class="active" data-tab="trend">Trend</button><button data-tab="forecast">Outlook</button><button data-tab="history">History</button><button data-tab="info">Info</button></div>
+              <div class="tab-panel active" data-panel="trend"><div class="chart-heading"><div><b>Water Level Trend</b><span>Recent observations</span></div><span class="movement-pill" id="movementPill">—</span></div><div class="trend-chart" id="trendChart"><div class="chart-placeholder">Select a station to load its recent trend.</div></div></div>
+              <div class="tab-panel" data-panel="forecast"><div class="forecast-heading"><div><b>Short-term River Outlook</b><span id="forecastIssued">Waiting for selected station</span></div><span class="source-pill" id="forecastSource">—</span></div><div class="forecast-chart" id="forecastChart"><div class="chart-placeholder">Select a station to load its outlook.</div></div><div class="forecast-message" id="forecastMessage"></div></div>
+              <div class="tab-panel" data-panel="history"><div class="history-list" id="historyList"></div></div>
+              <div class="tab-panel" data-panel="info"><div class="source-info" id="sourceInfo"></div></div>
+              <div class="station-details"><div class="detail-title"><b>Station Details</b><a id="officialSourceLink" href="#" target="_blank" rel="noopener">Official source ↗</a></div><dl><div><dt>District</dt><dd id="detailDistrict">—</dd></div><div><dt>Longitude</dt><dd id="detailLongitude">—</dd></div><div><dt>River</dt><dd id="detailRiver">—</dd></div><div><dt>Latitude</dt><dd id="detailLatitude">—</dd></div><div><dt>Gauge zero</dt><dd id="detailGaugeZero">—</dd></div><div><dt>Official status</dt><dd id="detailOfficialStatus">—</dd></div></dl></div>
             </div>
           </section>
 
-          <section class="panel important-panel">
-            <h3>Important Information</h3>
-            <div class="important-grid">
-              <article><span class="blue">♒</span><p>Stay away from riverbanks and low-lying areas</p></article>
-              <article><span class="yellow">!</span><p>Do not cross rivers or flooded roads</p></article>
-              <article><span class="green">◎</span><p>Follow official updates and instructions</p></article>
-              <article><span class="purple">▤</span><p>Report hazards to local authorities</p></article>
-            </div>
-          </section>
+          <section class="panel important-panel" id="safetyCard"><h3>Important Information</h3><div class="important-grid"><article><span class="blue">♒</span><p>Stay away from riverbanks and low-lying areas</p></article><article><span class="yellow">!</span><p>Do not cross rivers or flooded roads</p></article><article><span class="green">◎</span><p>Follow official updates and instructions</p></article><article><span class="purple">▤</span><p>Report hazards to local authorities</p></article></div></section>
         </aside>
       </section>
+
+      <footer class="site-footer"><div><b>FloodWatch</b><span>Public information dashboard; not an official evacuation service.</span></div><nav><a href="#">Privacy</a><a href="#">Terms &amp; disclaimer</a><a href="#">Security</a></nav></footer>
     </main>
   </div>
+  <div class="mobile-overlay" id="mobileOverlay"></div><div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <script>window.FLOODWATCH_PREVIEW_DATA={"dashboard": {"stations": [{"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "reduced_level_m": 1590.826, "gauge_value": 19.77, "gauge_unit": "ft", "observed_at": "2026-07-24T21:00:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1"}, {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "reduced_level_m": 1587.244, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T16:02:00+05:30", "official_status": "Warning Level (Flood Declaration)", "status": "warning", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2"}, {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "reduced_level_m": 1585.758, "gauge_value": 18.89, "gauge_unit": "ft", "observed_at": "2026-07-25T16:04:00+05:30", "official_status": "Warning Level (Flood Declaration)", "status": "warning", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3"}, {"id": "4", "name": "Asham", "district": "Bandipora", "river": "Jhelum", "latitude": 34.3385, "longitude": 74.588, "reduced_level_m": 1580.136, "gauge_value": 12.74, "gauge_unit": "ft", "observed_at": "2026-07-25T16:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=4"}, {"id": "5", "name": "Wular", "district": "Bandipora", "river": "Wular Lake / Jhelum", "latitude": 34.338, "longitude": 74.595, "reduced_level_m": 1576.1, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T16:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=5"}, {"id": "6", "name": "Vishow Nallah (Khudwani)", "district": "Kulgam", "river": "Vishow Nallah", "latitude": 33.71, "longitude": 75.11, "reduced_level_m": 1593.501, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:59:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=6"}, {"id": "7", "name": "Rambiyara Nallah (Wachi)", "district": "Shopian", "river": "Rambiyara Nallah", "latitude": 33.79, "longitude": 75.06, "reduced_level_m": 1591.24, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T16:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=7"}, {"id": "8", "name": "Lidder Nallah (Batkoot)", "district": "Anantnag", "river": "Lidder Nallah", "latitude": 34.01, "longitude": 75.33, "reduced_level_m": 1955.706, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:04:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=8"}, {"id": "14", "name": "Romshi Nallah (Aglar)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.86, "longitude": 74.93, "reduced_level_m": 1867.251, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T16:03:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=14"}, {"id": "15", "name": "Aru Nallah (Pahalgam)", "district": "Anantnag", "river": "Aru Nallah", "latitude": 34.016, "longitude": 75.316, "reduced_level_m": 2138.955, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T14:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=15"}, {"id": "16", "name": "Sheshnag Nallah (Betab Valley)", "district": "Anantnag", "river": "Sheshnag Nallah", "latitude": 34.001, "longitude": 75.311, "reduced_level_m": 2392.118, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=16"}, {"id": "17", "name": "Romshi Nallah (Pohu)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.91, "longitude": 74.85, "reduced_level_m": 1589.237, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=17"}, {"id": "18", "name": "Aripal Nallah (Pastuna)", "district": "Pulwama", "river": "Aripal Nallah", "latitude": 33.946, "longitude": 75.08, "reduced_level_m": 1818.171, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=18"}, {"id": "19", "name": "Doodganga Nallah (Brenwar)", "district": "Budgam", "river": "Doodganga Nallah", "latitude": 33.8, "longitude": 74.68, "reduced_level_m": 1989.42, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=19"}, {"id": "20", "name": "Dachigam Nallah", "district": "Srinagar", "river": "Dachigam Nallah", "latitude": 34.136, "longitude": 74.991, "reduced_level_m": 1597.446, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=20"}, {"id": "21", "name": "Erin Nallah (Papchan)", "district": "Bandipora", "river": "Erin Nallah", "latitude": 34.429, "longitude": 74.65, "reduced_level_m": 1597.316, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T15:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=21"}, {"id": "22", "name": "Madumati Nallah (Sonarwani)", "district": "Bandipora", "river": "Madumati Nallah", "latitude": 34.452, "longitude": 74.61, "reduced_level_m": 1643.686, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-25T14:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=22"}], "source_updated_at": "2026-07-25T16:04:00+05:30", "source_name": "J&K Irrigation & Flood Control Department \u2014 Flood Early Warning System", "source_url": "https://kashmirfloodwatch.com/RiverWatch.aspx", "coverage_note": "Prototype data represents the Kashmir division public gauge network. Coordinates are approximate.", "live": true, "fallback": false, "stale": false, "retrieved_at": "2026-07-25T16:06:00+05:30"}, "details": {"2": {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "current_value": 1587.244, "current_unit": "m", "reduced_level_m": 1587.244, "gauge_zero_m": 1582.684, "warning": 1587.184, "danger": 1590.334, "hfl": 1591.176, "threshold_unit": "m", "status": "warning", "official_status": "Warning Level (Flood Declaration)", "trend_1h": -0.07, "trend_3h": -0.2, "observed_at": "2026-07-25T16:02:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2", "history": [{"observed_at": "2026-07-25T11:02:00+05:30", "value": 1587.564, "unit": "m"}, {"observed_at": "2026-07-25T12:02:00+05:30", "value": 1587.504, "unit": "m"}, {"observed_at": "2026-07-25T13:02:00+05:30", "value": 1587.444, "unit": "m"}, {"observed_at": "2026-07-25T14:02:00+05:30", "value": 1587.374, "unit": "m"}, {"observed_at": "2026-07-25T15:02:00+05:30", "value": 1587.314, "unit": "m"}, {"observed_at": "2026-07-25T16:02:00+05:30", "value": 1587.244, "unit": "m"}], "thresholds_verified": true, "live": true, "fallback": false, "stale": false}, "3": {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "current_value": 18.89, "current_unit": "ft", "reduced_level_m": 1585.758, "gauge_zero_m": 1580.0, "warning": 18.0, "danger": 21.0, "hfl": 29.5, "threshold_unit": "ft", "status": "warning", "official_status": "Warning Level (Flood Declaration)", "trend_1h": 0.05, "trend_3h": 0.22, "observed_at": "2026-07-25T16:04:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3", "history": [{"observed_at": "2026-07-25T11:04:00+05:30", "value": 18.41, "unit": "ft"}, {"observed_at": "2026-07-25T12:04:00+05:30", "value": 18.54, "unit": "ft"}, {"observed_at": "2026-07-25T13:04:00+05:30", "value": 18.67, "unit": "ft"}, {"observed_at": "2026-07-25T14:04:00+05:30", "value": 18.8, "unit": "ft"}, {"observed_at": "2026-07-25T15:04:00+05:30", "value": 18.84, "unit": "ft"}, {"observed_at": "2026-07-25T16:04:00+05:30", "value": 18.89, "unit": "ft"}], "thresholds_verified": true, "live": true, "fallback": false, "stale": false}, "1": {"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1590.826, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "observed_at": "2026-07-25T16:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1", "history": [{"observed_at": "2026-07-25T11:00:00+05:30", "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-25T12:00:00+05:30", "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-25T13:00:00+05:30", "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-25T14:00:00+05:30", "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-25T15:00:00+05:30", "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-25T16:00:00+05:30", "value": 19.77, "unit": "ft"}], "thresholds_verified": true, "live": true, "fallback": false, "stale": false}}, "weather": {"live": true, "fallback": false, "stale": false, "current": {"temperature_c": 21, "apparent_temperature_c": 20, "humidity": 85, "precipitation_mm": 0.6, "weather_code": 61, "wind_kmh": 8, "pressure_hpa": 1012}, "hourly": [{"time": "2026-07-25T16:00:00+05:30", "temperature_c": 21, "precipitation_mm": 1.2, "precipitation_probability": 71, "weather_code": 61, "humidity": 85, "wind_kmh": 8}, {"time": "2026-07-25T17:00:00+05:30", "temperature_c": 21, "precipitation_mm": 1.8, "precipitation_probability": 89, "weather_code": 61, "humidity": 84, "wind_kmh": 9}, {"time": "2026-07-25T18:00:00+05:30", "temperature_c": 20, "precipitation_mm": 1.5, "precipitation_probability": 86, "weather_code": 95, "humidity": 83, "wind_kmh": 10}, {"time": "2026-07-25T19:00:00+05:30", "temperature_c": 20, "precipitation_mm": 1.2, "precipitation_probability": 71, "weather_code": 61, "humidity": 82, "wind_kmh": 11}, {"time": "2026-07-25T20:00:00+05:30", "temperature_c": 19, "precipitation_mm": 0.8, "precipitation_probability": 58, "weather_code": 61, "humidity": 81, "wind_kmh": 8}, {"time": "2026-07-25T21:00:00+05:30", "temperature_c": 19, "precipitation_mm": 0.6, "precipitation_probability": 43, "weather_code": 3, "humidity": 80, "wind_kmh": 9}, {"time": "2026-07-25T22:00:00+05:30", "temperature_c": 18, "precipitation_mm": 0.4, "precipitation_probability": 31, "weather_code": 3, "humidity": 79, "wind_kmh": 10}, {"time": "2026-07-25T23:00:00+05:30", "temperature_c": 18, "precipitation_mm": 0.3, "precipitation_probability": 25, "weather_code": 61, "humidity": 78, "wind_kmh": 11}, {"time": "2026-07-26T00:00:00+05:30", "temperature_c": 18, "precipitation_mm": 0.2, "precipitation_probability": 18, "weather_code": 61, "humidity": 77, "wind_kmh": 8}, {"time": "2026-07-26T01:00:00+05:30", "temperature_c": 17, "precipitation_mm": 0.1, "precipitation_probability": 12, "weather_code": 3, "humidity": 76, "wind_kmh": 9}, {"time": "2026-07-26T02:00:00+05:30", "temperature_c": 17, "precipitation_mm": 0, "precipitation_probability": 8, "weather_code": 2, "humidity": 75, "wind_kmh": 10}, {"time": "2026-07-26T03:00:00+05:30", "temperature_c": 17, "precipitation_mm": 0, "precipitation_probability": 5, "weather_code": 2, "humidity": 74, "wind_kmh": 11}], "source": "Open-Meteo", "retrieved_at": "2026-07-25T16:00:00+05:30"}, "forecasts": {"2": {"available": true, "official": false, "source_type": "trend", "source": "Trend-based outlook", "issued_at": "2026-07-25T16:00:00+05:30", "unit": "m", "confidence": "low", "message": "Short-term outlook calculated from recent observed movement. It is not an official flood forecast.", "points": [{"time": "2026-07-25T16:00:00+05:30", "value": 1587.244}, {"time": "2026-07-25T19:00:00+05:30", "value": 1587.0515}, {"time": "2026-07-25T22:00:00+05:30", "value": 1586.894}, {"time": "2026-07-26T01:00:00+05:30", "value": 1586.7715}, {"time": "2026-07-26T04:00:00+05:30", "value": 1586.684}, {"time": "2026-07-26T07:00:00+05:30", "value": 1586.6315}, {"time": "2026-07-26T10:00:00+05:30", "value": 1586.614}, {"time": "2026-07-26T13:00:00+05:30", "value": 1586.6315}, {"time": "2026-07-26T16:00:00+05:30", "value": 1586.684}]}, "3": {"available": true, "official": false, "source_type": "trend", "source": "Trend-based outlook", "issued_at": "2026-07-25T16:00:00+05:30", "unit": "ft", "confidence": "low", "message": "Short-term outlook calculated from recent observed movement. It is not an official flood forecast.", "points": [{"time": "2026-07-25T16:00:00+05:30", "value": 18.89}, {"time": "2026-07-25T19:00:00+05:30", "value": 19.0275}, {"time": "2026-07-25T22:00:00+05:30", "value": 19.14}, {"time": "2026-07-26T01:00:00+05:30", "value": 19.2275}, {"time": "2026-07-26T04:00:00+05:30", "value": 19.29}, {"time": "2026-07-26T07:00:00+05:30", "value": 19.3275}, {"time": "2026-07-26T10:00:00+05:30", "value": 19.34}, {"time": "2026-07-26T13:00:00+05:30", "value": 19.3275}, {"time": "2026-07-26T16:00:00+05:30", "value": 19.29}]}, "1": {"available": true, "official": false, "source_type": "trend", "source": "Trend-based outlook", "issued_at": "2026-07-25T16:00:00+05:30", "unit": "ft", "confidence": "low", "message": "Short-term outlook calculated from recent observed movement. It is not an official flood forecast.", "points": [{"time": "2026-07-25T16:00:00+05:30", "value": 19.77}, {"time": "2026-07-25T19:00:00+05:30", "value": 19.935}, {"time": "2026-07-25T22:00:00+05:30", "value": 20.07}, {"time": "2026-07-26T01:00:00+05:30", "value": 20.175}, {"time": "2026-07-26T04:00:00+05:30", "value": 20.25}, {"time": "2026-07-26T07:00:00+05:30", "value": 20.295}, {"time": "2026-07-26T10:00:00+05:30", "value": 20.31}, {"time": "2026-07-26T13:00:00+05:30", "value": 20.295}, {"time": "2026-07-26T16:00:00+05:30", "value": 20.25}]}}, "releases": {"configured": false, "live": false, "items": []}};</script><script>(() => {
+  'use strict';
 
-  <div class="mobile-overlay" id="mobileOverlay"></div>
-  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-  <script>
-const __DASHBOARD__ = {"stations": [{"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "reduced_level_m": 1590.826, "gauge_value": 19.77, "gauge_unit": "ft", "observed_at": "2026-07-24T21:00:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1"}, {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "reduced_level_m": 1587.774, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:02:00+05:30", "official_status": "Danger Level", "status": "danger", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2"}, {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "reduced_level_m": 1585.758, "gauge_value": 18.89, "gauge_unit": "ft", "observed_at": "2026-07-24T21:04:00+05:30", "official_status": "Warning Level (Flood Declaration)", "status": "warning", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3"}, {"id": "4", "name": "Asham", "district": "Bandipora", "river": "Jhelum", "latitude": 34.3385, "longitude": 74.588, "reduced_level_m": 1580.136, "gauge_value": 12.74, "gauge_unit": "ft", "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=4"}, {"id": "5", "name": "Wular", "district": "Bandipora", "river": "Wular Lake / Jhelum", "latitude": 34.338, "longitude": 74.595, "reduced_level_m": 1576.1, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=5"}, {"id": "6", "name": "Vishow Nallah (Khudwani)", "district": "Kulgam", "river": "Vishow Nallah", "latitude": 33.71, "longitude": 75.11, "reduced_level_m": 1593.501, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:59:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=6"}, {"id": "7", "name": "Rambiyara Nallah (Wachi)", "district": "Shopian", "river": "Rambiyara Nallah", "latitude": 33.79, "longitude": 75.06, "reduced_level_m": 1591.24, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:02:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=7"}, {"id": "8", "name": "Lidder Nallah (Batkoot)", "district": "Anantnag", "river": "Lidder Nallah", "latitude": 34.01, "longitude": 75.33, "reduced_level_m": 1955.706, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:04:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=8"}, {"id": "14", "name": "Romshi Nallah (Aglar)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.86, "longitude": 74.93, "reduced_level_m": 1867.251, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T21:03:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=14"}, {"id": "15", "name": "Aru Nallah(Pahalgam)", "district": "Anantnag", "river": "Aru Nallah", "latitude": 34.016, "longitude": 75.316, "reduced_level_m": 2138.955, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T19:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=15"}, {"id": "16", "name": "Sheshnag Nallah(Betab valley)", "district": "Anantnag", "river": "Sheshnag Nallah", "latitude": 34.001, "longitude": 75.311, "reduced_level_m": 2392.118, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=16"}, {"id": "17", "name": "Romshi Nallah (Pohu)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.91, "longitude": 74.85, "reduced_level_m": 1589.237, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=17"}, {"id": "18", "name": "Aripal Nallah (Pastuna)", "district": "Pulwama", "river": "Aripal Nallah", "latitude": 33.946, "longitude": 75.08, "reduced_level_m": 1818.171, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=18"}, {"id": "19", "name": "Doodganga Nallah (Brenwar)", "district": "Budgam", "river": "Doodganga Nallah", "latitude": 33.8, "longitude": 74.68, "reduced_level_m": 1989.42, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=19"}, {"id": "20", "name": "Dachigam Nallah", "district": "Srinagar", "river": "Dachigam Nallah", "latitude": 34.136, "longitude": 74.991, "reduced_level_m": 1597.446, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:56:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=20"}, {"id": "21", "name": "Erin Nallah (Papchan)", "district": "Bandipora", "river": "Erin Nallah", "latitude": 34.429, "longitude": 74.65, "reduced_level_m": 1597.316, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T20:57:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=21"}, {"id": "22", "name": "Madumati Nallah (Sonarwani)", "district": "Bandipora", "river": "Madumati Nallah", "latitude": 34.452, "longitude": 74.61, "reduced_level_m": 1643.686, "gauge_value": null, "gauge_unit": null, "observed_at": "2026-07-24T14:55:00+05:30", "official_status": "Below Warning Level", "status": "normal", "detail_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=22"}], "rainfall": [{"name": "Sangam", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 5.0, "24": 14.0}}, {"name": "Ram Munshi Bagh", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 1.0, "24": 1.5}}, {"name": "Asham", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 0.0, "24": 0.0}}, {"name": "Wular", "values_mm": {"1": 0.0, "3": 0.0, "6": 0.0, "12": 0.0, "24": 0.0}}, {"name": "Khudwani", "values_mm": {"1": 0.5, "3": 1.0, "6": 2.0, "12": 2.5, "24": 4.5}}, {"name": "Batkoot", "values_mm": {"1": 0.5, "3": 0.5, "6": 1.0, "12": 8.0, "24": 13.0}}], "bulletins": [{"title": "Update - 24 July 2026, 0630 hrs", "url": "https://kashmirfloodwatch.com/bulletins/update-24-jul-2026.pdf"}, {"title": "Update - 22 July 2026, 1830 hrs", "url": "https://kashmirfloodwatch.com/bulletins/update-22-jul-2026.pdf"}], "source_updated_at": "2026-07-24T21:04:00+05:30", "live": false, "fallback": false, "source_name": "J&K Irrigation & Flood Control Department \u2014 Flood Early Warning System", "source_url": "https://kashmirfloodwatch.com/RiverWatch.aspx", "source_urls": {"river_watch": "https://kashmirfloodwatch.com/RiverWatch.aspx", "rainfall_watch": "https://kashmirfloodwatch.com/RainfallWatchFull.aspx", "alerts": "https://kashmirfloodwatch.com/StationAboveDangerLevel.aspx"}, "source_warnings": [], "retrieved_at": "2026-07-25T00:03:52.924793+05:30", "coverage_note": "Live public gauge network currently covers the Kashmir division. Station coordinates in this MVP are approximate map markers."};
-const __DETAILS__ = {"1": {"id": "1", "name": "Sangam", "district": "Anantnag", "river": "Jhelum", "latitude": 33.8333, "longitude": 75.0669, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1590.826, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=1", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.926358+05:30"}, "2": {"id": "2", "name": "Pampore", "district": "Pulwama", "river": "Jhelum", "latitude": 34.006, "longitude": 74.93, "current_value": 1587.774, "current_unit": "m", "reduced_level_m": 1587.774, "gauge_zero_m": 1582.684, "warning": 1587.184, "danger": 1587.684, "hfl": 1590.334, "threshold_unit": "m", "status": "danger", "history": [{"observed_at": "2026-07-24T16:02:00+05:30", "reduced_level_m": null, "value": 1587.724, "unit": "m"}, {"observed_at": "2026-07-24T17:02:00+05:30", "reduced_level_m": null, "value": 1587.734, "unit": "m"}, {"observed_at": "2026-07-24T18:02:00+05:30", "reduced_level_m": null, "value": 1587.744, "unit": "m"}, {"observed_at": "2026-07-24T19:02:00+05:30", "reduced_level_m": null, "value": 1587.764, "unit": "m"}, {"observed_at": "2026-07-24T20:02:00+05:30", "reduced_level_m": null, "value": 1587.774, "unit": "m"}], "observed_at": "2026-07-24T20:02:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=2", "official_status": "Danger Level", "trend_1h": 0.01, "trend_3h": 0.04, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.927074+05:30"}, "3": {"id": "3", "name": "Ram Munshi Bagh", "district": "Srinagar", "river": "Jhelum", "latitude": 34.0694, "longitude": 74.8386, "current_value": 18.89, "current_unit": "ft", "reduced_level_m": 1585.758, "gauge_zero_m": 1580.0, "warning": 18.0, "danger": 21.0, "hfl": 29.5, "threshold_unit": "ft", "status": "warning", "history": [{"observed_at": "2026-07-24T17:04:00+05:30", "reduced_level_m": 1585.61, "value": 18.41, "unit": "ft"}, {"observed_at": "2026-07-24T18:04:00+05:30", "reduced_level_m": 1585.65, "value": 18.54, "unit": "ft"}, {"observed_at": "2026-07-24T19:04:00+05:30", "reduced_level_m": 1585.69, "value": 18.67, "unit": "ft"}, {"observed_at": "2026-07-24T20:04:00+05:30", "reduced_level_m": 1585.73, "value": 18.8, "unit": "ft"}, {"observed_at": "2026-07-24T21:04:00+05:30", "reduced_level_m": 1585.758, "value": 18.89, "unit": "ft"}], "observed_at": "2026-07-24T21:04:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=3", "official_status": "Warning Level (Flood Declaration)", "trend_1h": 0.09, "trend_3h": 0.35, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.927728+05:30"}, "4": {"id": "4", "name": "Asham", "district": "Bandipora", "river": "Jhelum", "latitude": 34.3385, "longitude": 74.588, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1580.136, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=4", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.928427+05:30"}, "5": {"id": "5", "name": "Wular", "district": "Bandipora", "river": "Wular Lake / Jhelum", "latitude": 34.338, "longitude": 74.595, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1576.1, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=5", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.934127+05:30"}, "6": {"id": "6", "name": "Vishow Nallah (Khudwani)", "district": "Kulgam", "river": "Vishow Nallah", "latitude": 33.71, "longitude": 75.11, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1593.501, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=6", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.934930+05:30"}, "7": {"id": "7", "name": "Rambiyara Nallah (Wachi)", "district": "Shopian", "river": "Rambiyara Nallah", "latitude": 33.79, "longitude": 75.06, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1591.24, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=7", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.935646+05:30"}, "8": {"id": "8", "name": "Lidder Nallah (Batkoot)", "district": "Anantnag", "river": "Lidder Nallah", "latitude": 34.01, "longitude": 75.33, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1955.706, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=8", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.936623+05:30"}, "14": {"id": "14", "name": "Romshi Nallah (Aglar)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.86, "longitude": 74.93, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1867.251, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=14", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.937304+05:30"}, "15": {"id": "15", "name": "Aru Nallah(Pahalgam)", "district": "Anantnag", "river": "Aru Nallah", "latitude": 34.016, "longitude": 75.316, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 2138.955, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=15", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.937962+05:30"}, "16": {"id": "16", "name": "Sheshnag Nallah(Betab valley)", "district": "Anantnag", "river": "Sheshnag Nallah", "latitude": 34.001, "longitude": 75.311, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 2392.118, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=16", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.938609+05:30"}, "17": {"id": "17", "name": "Romshi Nallah (Pohu)", "district": "Pulwama", "river": "Romshi Nallah", "latitude": 33.91, "longitude": 74.85, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1589.237, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=17", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.939261+05:30"}, "18": {"id": "18", "name": "Aripal Nallah (Pastuna)", "district": "Pulwama", "river": "Aripal Nallah", "latitude": 33.946, "longitude": 75.08, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1818.171, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=18", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.939974+05:30"}, "19": {"id": "19", "name": "Doodganga Nallah (Brenwar)", "district": "Budgam", "river": "Doodganga Nallah", "latitude": 33.8, "longitude": 74.68, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1989.42, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=19", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.940702+05:30"}, "20": {"id": "20", "name": "Dachigam Nallah", "district": "Srinagar", "river": "Dachigam Nallah", "latitude": 34.136, "longitude": 74.991, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1597.446, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=20", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.941417+05:30"}, "21": {"id": "21", "name": "Erin Nallah (Papchan)", "district": "Bandipora", "river": "Erin Nallah", "latitude": 34.429, "longitude": 74.65, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1597.316, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=21", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.942278+05:30"}, "22": {"id": "22", "name": "Madumati Nallah (Sonarwani)", "district": "Bandipora", "river": "Madumati Nallah", "latitude": 34.452, "longitude": 74.61, "current_value": 19.77, "current_unit": "ft", "reduced_level_m": 1643.686, "gauge_zero_m": 1584.8, "warning": 21.0, "danger": 25.0, "hfl": 34.7, "threshold_unit": "ft", "status": "normal", "history": [{"observed_at": "2026-07-24T16:00:00+05:30", "reduced_level_m": 1590.677, "value": 19.28, "unit": "ft"}, {"observed_at": "2026-07-24T17:00:00+05:30", "reduced_level_m": 1590.71, "value": 19.39, "unit": "ft"}, {"observed_at": "2026-07-24T18:00:00+05:30", "reduced_level_m": 1590.75, "value": 19.52, "unit": "ft"}, {"observed_at": "2026-07-24T19:00:00+05:30", "reduced_level_m": 1590.78, "value": 19.62, "unit": "ft"}, {"observed_at": "2026-07-24T20:00:00+05:30", "reduced_level_m": 1590.808, "value": 19.71, "unit": "ft"}, {"observed_at": "2026-07-24T21:00:00+05:30", "reduced_level_m": 1590.826, "value": 19.77, "unit": "ft"}], "observed_at": "2026-07-24T21:00:00+05:30", "source_url": "https://kashmirfloodwatch.com/DetailsPage.aspx?id=22", "official_status": "Below Warning Level", "trend_1h": 0.06, "trend_3h": 0.25, "live": false, "fallback": false, "retrieved_at": "2026-07-25T00:03:52.942935+05:30"}};
-window.fetch = async function(url){ const u=String(url); let data; if(u.includes('/api/dashboard')) data=__DASHBOARD__; else { const m=u.match(/\/api\/stations\/([^?]+)/); data=m?__DETAILS__[decodeURIComponent(m[1])]:null; } return new Response(JSON.stringify(data||{}),{status:data?200:404,headers:{'Content-Type':'application/json'}}); };
+  const $ = id => document.getElementById(id);
+  const $$ = selector => [...document.querySelectorAll(selector)];
+  const STATUS = {
+    normal: { label: 'Normal', rank: 0, icon: '≈', color: '#22d47b' },
+    warning: { label: 'Be Careful', rank: 1, icon: '≈', color: '#ffbf18' },
+    danger: { label: 'High Risk', rank: 2, icon: '≈', color: '#ff742b' },
+    extreme: { label: 'Very High Risk', rank: 3, icon: '≈', color: '#ff3d4d' },
+    'no-data': { label: 'No Data', rank: -1, icon: '·', color: '#72879c' }
+  };
+  const state = {
+    dashboard: null,
+    selectedId: '2',
+    selectedDetail: null,
+    district: 'all',
+    status: 'all',
+    search: '',
+    stationSearch: '',
+    refreshSeconds: 180,
+    loading: false
+  };
+
+  const safeNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const finiteOrNull = value => Number.isFinite(Number(value)) ? Number(value) : null;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const cleanStatus = status => STATUS[status] ? status : 'no-data';
+  const statusInfo = status => STATUS[cleanStatus(status)];
+  const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
+
+  function formatDate(value) {
+    if (!value) return 'Unknown';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(date);
+  }
+
+  function formatTime(value) {
+    if (!value) return '--';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(date);
+  }
+
+  function ageMinutes(value) {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+  }
+
+  function formatAge(value) {
+    const minutes = ageMinutes(value);
+    if (minutes == null) return 'Unknown age';
+    if (minutes < 2) return 'Just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} days ago`;
+  }
+
+  function levelDecimals(unit) { return unit === 'm' ? 3 : 2; }
+
+  function formatLevel(station) {
+    if (station.gauge_value != null) return `${Number(station.gauge_value).toFixed(2)} ${station.gauge_unit || ''}`.trim();
+    if (station.reduced_level_m != null) return `${Number(station.reduced_level_m).toFixed(3)} m`;
+    return '—';
+  }
+
+  function showToast(title, message) {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerHTML = `<b>${escapeHtml(title)}</b><span>${escapeHtml(message)}</span>`;
+    $('toastRegion').appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+  }
+
+  async function fetchJson(url) {
+    const preview = window.FLOODWATCH_PREVIEW_DATA;
+    if (preview) {
+      if (url.startsWith('/api/dashboard')) return structuredClone(preview.dashboard);
+      if (url.startsWith('/api/weather')) return structuredClone(preview.weather);
+      if (url.startsWith('/api/releases')) return structuredClone(preview.releases);
+      const stationMatch = url.match(/^\/api\/stations\/([^?]+)/);
+      if (stationMatch && preview.details[decodeURIComponent(stationMatch[1])]) return structuredClone(preview.details[decodeURIComponent(stationMatch[1])]);
+      const forecastMatch = url.match(/^\/api\/forecast\/([^?]+)/);
+      if (forecastMatch && preview.forecasts[decodeURIComponent(forecastMatch[1])]) return structuredClone(preview.forecasts[decodeURIComponent(forecastMatch[1])]);
+    }
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+    return data;
+  }
+
+  function filteredStations() {
+    if (!state.dashboard) return [];
+    const term = state.search.trim().toLowerCase();
+    return state.dashboard.stations.filter(station => {
+      const status = cleanStatus(station.status);
+      if (state.district !== 'all' && station.district !== state.district) return false;
+      if (state.status !== 'all' && status !== state.status) return false;
+      if (term && !`${station.name} ${station.river} ${station.district}`.toLowerCase().includes(term)) return false;
+      return true;
+    });
+  }
+
+  function renderMetrics() {
+    const stations = state.dashboard?.stations || [];
+    const counts = stations.reduce((acc, station) => {
+      const status = cleanStatus(station.status);
+      acc[status] = (acc[status] || 0) + 1;
+      return acc;
+    }, {});
+    const cards = [
+      { cls: '', icon: '⌁', label: 'Total Stations', value: stations.length, note: 'Across the monitored network' },
+      { cls: 'normal', icon: '≈', label: 'Normal', value: counts.normal || 0, note: `${stations.length ? Math.round(((counts.normal || 0) / stations.length) * 100) : 0}% of stations` },
+      { cls: 'warning', icon: '≈', label: 'Be Careful', value: counts.warning || 0, note: `${stations.length ? Math.round(((counts.warning || 0) / stations.length) * 100) : 0}% of stations` },
+      { cls: 'danger', icon: '≈', label: 'High / Very High Risk', value: (counts.danger || 0) + (counts.extreme || 0), note: (counts.danger || counts.extreme) ? 'Follow official advice' : 'No station above danger' }
+    ];
+    $('metricGrid').innerHTML = cards.map(card => `<article class="metric-card ${card.cls}"><div class="metric-icon">${card.icon}</div><div><span>${card.label}</span><strong>${card.value}</strong><small>${card.note}</small></div></article>`).join('');
+  }
+
+  function populateDistricts() {
+    const districts = [...new Set((state.dashboard?.stations || []).map(item => item.district).filter(Boolean))].sort();
+    $('districtFilter').innerHTML = `<option value="all">All districts</option>${districts.map(district => `<option value="${escapeHtml(district)}">${escapeHtml(district)}</option>`).join('')}`;
+  }
+
+  function markerPosition(station) {
+    const lat = safeNumber(station.latitude, 34.0);
+    const lon = safeNumber(station.longitude, 74.9);
+    return {
+      x: clamp(12 + ((lon - 74.45) / (75.45 - 74.45)) * 76, 8, 91),
+      y: clamp(12 + ((34.55 - lat) / (34.55 - 33.55)) * 76, 8, 89)
+    };
+  }
+
+  function renderMap() {
+    const stations = filteredStations();
+    $('stationMarkerLayer').innerHTML = stations.map(station => {
+      const { x, y } = markerPosition(station);
+      const status = cleanStatus(station.status);
+      const selected = String(station.id) === String(state.selectedId) ? 'selected' : '';
+      const stale = (ageMinutes(station.observed_at) ?? 0) > 180 ? 'stale' : '';
+      return `<button class="station-marker ${status} ${selected} ${stale}" data-station-id="${escapeHtml(station.id)}" data-status="${status}" style="left:${x}%;top:${y}%;--marker-color:${statusInfo(status).color}" aria-label="${escapeHtml(station.name)}, ${statusInfo(status).label}"><span class="marker-core"></span><span class="marker-label"><b>${escapeHtml(station.name)}</b><small>${statusInfo(status).label} · ${formatLevel(station)}</small></span></button>`;
+    }).join('');
+    $$('[data-station-id]').forEach(button => button.addEventListener('click', () => selectStation(button.dataset.stationId)));
+  }
+
+  function renderStationTable() {
+    const term = state.stationSearch.trim().toLowerCase();
+    const stations = [...(state.dashboard?.stations || [])]
+      .filter(station => !term || `${station.name} ${station.district} ${station.river}`.toLowerCase().includes(term))
+      .sort((a, b) => statusInfo(b.status).rank - statusInfo(a.status).rank || a.name.localeCompare(b.name));
+    $('stationTableBody').innerHTML = stations.map(station => {
+      const status = cleanStatus(station.status);
+      const stale = (ageMinutes(station.observed_at) ?? 0) > 180;
+      return `<tr data-table-station="${escapeHtml(station.id)}" class="${String(station.id) === String(state.selectedId) ? 'selected' : ''}"><td><b>${escapeHtml(station.name)}</b></td><td>${escapeHtml(station.district || '—')}</td><td>${escapeHtml(station.river || '—')}</td><td>${formatLevel(station)}</td><td><span class="status-pill ${status}">${statusInfo(status).label}</span></td><td class="${stale ? 'stale-text' : ''}">${formatTime(station.observed_at)}${stale ? ' · stale' : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="empty-message">No stations match the selected filters.</td></tr>';
+    $$('[data-table-station]').forEach(row => row.addEventListener('click', () => selectStation(row.dataset.tableStation)));
+  }
+
+  function renderAlerts() {
+    const stations = [...(state.dashboard?.stations || [])].sort((a, b) => statusInfo(b.status).rank - statusInfo(a.status).rank || new Date(b.observed_at || 0) - new Date(a.observed_at || 0));
+    const alerts = stations.filter(station => statusInfo(station.status).rank >= 1).slice(0, 5);
+    $('alertList').innerHTML = alerts.length ? alerts.map(station => {
+      const status = cleanStatus(station.status);
+      return `<article class="alert-item ${status}" data-alert-station="${escapeHtml(station.id)}"><i style="--alert-color:${statusInfo(status).color}"></i><div><b>${escapeHtml(station.name)} (${escapeHtml(station.river || 'River')})</b><small>${statusInfo(status).label} · ${escapeHtml(station.official_status || 'Threshold event')}</small></div><time>${formatAge(station.observed_at)}</time></article>`;
+    }).join('') : '<div class="all-clear"><span>✓</span><div><b>No threshold alerts</b><small>All reporting stations are currently below their warning thresholds.</small></div></div>';
+    $$('[data-alert-station]').forEach(item => item.addEventListener('click', () => selectStation(item.dataset.alertStation)));
+    $('navAlertCount').textContent = alerts.length;
+    $('navAlertCount').classList.toggle('hidden', alerts.length === 0);
+  }
+
+  function renderSourceState() {
+    const data = state.dashboard;
+    $('sidebarUpdated').textContent = formatDate(data.source_updated_at || data.retrieved_at);
+    $('sidebarSource').textContent = data.source_name || 'J&K Flood Early Warning System';
+    $('systemStatusText').textContent = data.live ? 'River and weather feeds operational' : 'Fallback river snapshot active';
+    $('headerFreshness').textContent = data.live ? 'Updated just now' : 'Fallback mode';
+    const staleStations = (data.stations || []).filter(station => (ageMinutes(station.observed_at) ?? 0) > 180).length;
+    if (data.fallback || staleStations) {
+      $('sourceBanner').classList.remove('hidden');
+      $('sourceBanner').textContent = data.fallback
+        ? `Live river source unavailable. Showing a clearly marked fallback snapshot. ${data.error || ''}`
+        : `${staleStations} station reading${staleStations === 1 ? ' is' : 's are'} older than three hours. Confirm current conditions with the official source.`;
+    } else {
+      $('sourceBanner').classList.add('hidden');
+    }
+  }
+
+  function statusAdvisory(status) {
+    if (status === 'extreme') return 'The station is at or above its highest flood level. Follow evacuation and emergency instructions immediately.';
+    if (status === 'danger') return 'The river is above danger level. Avoid low-lying areas and follow local authority instructions.';
+    if (status === 'warning') return 'The river has crossed its warning level. Stay alert, avoid the riverbank and monitor official updates.';
+    if (status === 'no-data') return 'No verified current reading is available. Use the official source and local authority updates.';
+    return 'The river is below its warning level. Continue monitoring during heavy rainfall.';
+  }
+
+  function thresholdScale(detail) {
+    const current = finiteOrNull(detail.current_value);
+    const warning = finiteOrNull(detail.warning);
+    const danger = finiteOrNull(detail.danger);
+    const hfl = finiteOrNull(detail.hfl);
+    const unit = detail.current_unit || detail.threshold_unit || '';
+    const compatible = detail.thresholds_verified !== false && current != null && warning != null && danger != null && hfl != null && warning < danger && danger < hfl && (detail.threshold_unit || unit) === unit;
+    let min;
+    let max;
+    if (compatible) {
+      if (unit === 'm' && finiteOrNull(detail.gauge_zero_m) != null && detail.gauge_zero_m < Math.min(current, warning)) min = Number(detail.gauge_zero_m);
+      else if (unit === 'ft') min = 0;
+      else min = Math.min(current, warning) - Math.max(0.5, (hfl - warning) * 0.55);
+      min = Math.min(min, current, warning);
+      max = Math.max(hfl, current) + Math.max(unit === 'm' ? 0.08 : 0.5, (hfl - min) * 0.06);
+    } else {
+      const values = [current, ...(detail.history || []).map(item => finiteOrNull(item.value))].filter(value => value != null);
+      min = Math.min(...values, 0);
+      max = Math.max(...values, min + 1);
+      const pad = Math.max((max - min) * 0.35, unit === 'm' ? 0.25 : 1);
+      min -= pad;
+      max += pad;
+    }
+    if (!(max > min)) max = min + 1;
+    return { current, warning, danger, hfl, unit, compatible, min, max };
+  }
+
+  function renderRiverbed(detail) {
+    const scale = thresholdScale(detail);
+    const top = 34, bottom = 284, height = bottom - top;
+    const y = value => top + ((scale.max - value) / (scale.max - scale.min)) * height;
+    const currentY = clamp(y(scale.current ?? scale.min), top, bottom);
+    const waveAmp = 4;
+    $('waterBody').setAttribute('d', `M170 ${currentY} Q215 ${currentY - waveAmp} 260 ${currentY} T350 ${currentY} T440 ${currentY} T530 ${currentY} L530 300 L170 300 Z`);
+    $('waveFront').setAttribute('d', `M170 ${currentY} Q193 ${currentY - 6} 216 ${currentY} T262 ${currentY} T308 ${currentY} T354 ${currentY} T400 ${currentY} T446 ${currentY} T492 ${currentY} T530 ${currentY}`);
+    $('waveBack').setAttribute('d', `M170 ${currentY + 5} Q193 ${currentY} 216 ${currentY + 5} T262 ${currentY + 5} T308 ${currentY + 5} T354 ${currentY + 5} T400 ${currentY + 5} T446 ${currentY + 5} T492 ${currentY + 5} T530 ${currentY + 5}`);
+
+    const groups = [
+      { groupId: 'hflLine', labelId: 'hflLabel', value: scale.hfl },
+      { groupId: 'dangerLine', labelId: 'dangerLabel', value: scale.danger },
+      { groupId: 'warningLine', labelId: 'warningLabel', value: scale.warning }
+    ];
+    const visibleThresholds = groups
+      .filter(item => scale.compatible && item.value != null)
+      .map(item => ({ ...item, lineY: clamp(y(item.value), top, bottom) }))
+      .sort((a, b) => a.lineY - b.lineY);
+    const labelTop = 48, labelBottom = 232, minimumGap = 54;
+    visibleThresholds.forEach((item, index) => {
+      item.labelY = index === 0 ? Math.max(labelTop, item.lineY) : Math.max(item.lineY, visibleThresholds[index - 1].labelY + minimumGap);
+    });
+    if (visibleThresholds.length && visibleThresholds.at(-1).labelY > labelBottom) {
+      const shift = visibleThresholds.at(-1).labelY - labelBottom;
+      visibleThresholds.forEach(item => { item.labelY -= shift; });
+      for (let index = visibleThresholds.length - 2; index >= 0; index -= 1) {
+        visibleThresholds[index].labelY = Math.min(visibleThresholds[index].labelY, visibleThresholds[index + 1].labelY - minimumGap);
+      }
+    }
+    const visibleById = Object.fromEntries(visibleThresholds.map(item => [item.groupId, item]));
+    groups.forEach(({ groupId, labelId, value }) => {
+      const group = $(groupId);
+      const item = visibleById[groupId];
+      if (!item) {
+        group.classList.add('hidden');
+        return;
+      }
+      group.classList.remove('hidden');
+      group.querySelector('line').setAttribute('y1', item.lineY);
+      group.querySelector('line').setAttribute('y2', item.lineY);
+      group.querySelector('.threshold-leader').setAttribute('d', `M138 ${item.labelY} L150 ${item.lineY}`);
+      group.querySelector('.threshold-label-bg').setAttribute('y', item.labelY - 27);
+      const texts = group.querySelectorAll('text');
+      texts[0].setAttribute('y', item.labelY - 7);
+      texts[1].setAttribute('y', item.labelY + 15);
+      $(labelId).textContent = `${value.toFixed(levelDecimals(scale.unit))} ${scale.unit}`;
+    });
+
+    const currentGroup = $('currentLevelTag');
+    currentGroup.setAttribute('transform', `translate(530 ${currentY})`);
+    currentGroup.querySelector('text').textContent = scale.current == null ? 'No data' : `${scale.current.toFixed(levelDecimals(scale.unit))} ${scale.unit}`;
+    $('thresholdWarning').classList.toggle('hidden', scale.compatible);
+  }
+
+  function renderLineChart(container, points, options = {}) {
+    if (!points || points.length < 2) {
+      container.innerHTML = '<div class="chart-placeholder">Not enough data is available to draw this chart.</div>';
+      return;
+    }
+    const width = 480, height = 170, left = 34, right = 18, top = 14, bottom = 27;
+    const values = points.map(point => safeNumber(point.value));
+    const thresholdValues = (options.thresholds || []).map(item => finiteOrNull(item.value)).filter(value => value != null);
+    let min = Math.min(...values, ...thresholdValues), max = Math.max(...values, ...thresholdValues);
+    if (max === min) { max += 1; min -= 1; }
+    const pad = Math.max((max - min) * .16, options.unit === 'm' ? .03 : .2);
+    min -= pad; max += pad;
+    const x = index => left + index * ((width - left - right) / (points.length - 1));
+    const y = value => top + ((max - value) / (max - min)) * (height - top - bottom);
+    const path = values.map((value, index) => `${x(index)},${y(value)}`).join(' ');
+    const area = `${left},${height - bottom} ${path} ${x(points.length - 1)},${height - bottom}`;
+    const colour = options.colour || '#2385ff';
+    container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(options.label || 'Water level chart')}"><defs><linearGradient id="chartArea-${container.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colour}" stop-opacity=".28"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></linearGradient></defs><g class="chart-grid">${[0,.25,.5,.75,1].map(step => `<line x1="${left}" y1="${top + step * (height - top - bottom)}" x2="${width - right}" y2="${top + step * (height - top - bottom)}"/>`).join('')}</g>${(options.thresholds || []).filter(item => finiteOrNull(item.value) != null).map(item => `<g class="chart-threshold ${item.className || ''}"><line x1="${left}" x2="${width - right}" y1="${y(item.value)}" y2="${y(item.value)}"/><text x="${width - right}" y="${y(item.value) - 4}" text-anchor="end">${escapeHtml(item.label)}</text></g>`).join('')}<polygon points="${area}" fill="url(#chartArea-${container.id})"/><polyline class="trend-line" style="stroke:${colour}" points="${path}"/>${values.map((value, index) => `<circle class="trend-dot" style="fill:${colour}" cx="${x(index)}" cy="${y(value)}" r="3"><title>${formatTime(points[index].time || points[index].observed_at)}: ${value.toFixed(levelDecimals(options.unit))} ${options.unit || ''}</title></circle>`).join('')}${points.map((point, index) => index % Math.max(1, Math.ceil(points.length / 5)) === 0 ? `<text class="chart-label" x="${x(index)}" y="${height - 7}" text-anchor="middle">${formatTime(point.time || point.observed_at)}</text>` : '').join('')}</svg>`;
+  }
+
+  function renderTrendChart(detail) {
+    const points = (detail.history || []).map(item => ({ time: item.observed_at, value: item.value }));
+    const first = points[0]?.value;
+    const last = points[points.length - 1]?.value;
+    renderLineChart($('trendChart'), points, { unit: detail.current_unit, colour: last >= first ? '#ffbf18' : '#2385ff', label: 'Recent water level trend' });
+  }
+
+  function renderForecast(data, detail) {
+    $('forecastSource').textContent = data.source || 'Unavailable';
+    $('forecastSource').className = `source-pill ${data.official ? 'official' : 'derived'}`;
+    $('forecastIssued').textContent = data.issued_at ? `Issued ${formatDate(data.issued_at)}` : 'No issue time available';
+    $('forecastMessage').textContent = data.message || '';
+    if (!data.available || !(data.points || []).length) {
+      $('forecastChart').innerHTML = '<div class="chart-placeholder">No river outlook is available for this station.</div>';
+      return;
+    }
+    const thresholds = detail.thresholds_verified === false ? [] : [
+      { label: 'Warning', value: detail.warning, className: 'warning' },
+      { label: 'Danger', value: detail.danger, className: 'danger' },
+      { label: 'HFL', value: detail.hfl, className: 'hfl' }
+    ];
+    renderLineChart($('forecastChart'), data.points, { unit: data.unit || detail.current_unit, colour: data.official ? '#8b6dff' : '#34b6ff', thresholds, label: 'Short-term river outlook' });
+  }
+
+  function renderDetail(detail) {
+    state.selectedDetail = detail;
+    const status = cleanStatus(detail.status);
+    const unit = detail.current_unit || detail.threshold_unit || '';
+    const current = finiteOrNull(detail.current_value);
+    $('stationName').textContent = `${detail.name} (${detail.river || 'River'})`;
+    $('stationUpdated').textContent = `Last updated: ${formatDate(detail.observed_at)} · ${formatAge(detail.observed_at)}${detail.fallback ? ' · fallback' : ''}`;
+    $('riskBadge').className = `risk-badge ${status}`;
+    $('riskBadge').textContent = statusInfo(status).label;
+    $('currentLevel').innerHTML = current == null ? '<span>—</span><small></small>' : `<span>${current.toFixed(levelDecimals(unit))}</span><small>${escapeHtml(unit)}</small>`;
+    const trend = finiteOrNull(detail.trend_1h);
+    $('trendText').textContent = trend == null ? 'Recent movement unavailable' : `${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(levelDecimals(unit))} ${unit} in the last hour`;
+    $('trendText').style.color = trend == null ? 'var(--muted)' : trend > .005 ? 'var(--yellow)' : trend < -.005 ? 'var(--green)' : 'var(--muted)';
+    $('gaugeContext').textContent = detail.gauge_zero_m != null ? `Gauge zero: ${Number(detail.gauge_zero_m).toFixed(3)} m RL` : 'Gauge datum not published';
+    $('advisoryText').textContent = statusAdvisory(status);
+    $('movementPill').textContent = trend == null ? 'Unknown' : trend > .005 ? '↑ Rising' : trend < -.005 ? '↓ Falling' : '→ Stable';
+    $('movementPill').style.color = trend == null ? 'var(--muted)' : trend > .005 ? 'var(--yellow)' : 'var(--green)';
+    $('detailDistrict').textContent = detail.district || '—';
+    $('detailLongitude').textContent = detail.longitude != null ? `${Number(detail.longitude).toFixed(4)}° E` : '—';
+    $('detailRiver').textContent = detail.river || '—';
+    $('detailLatitude').textContent = detail.latitude != null ? `${Number(detail.latitude).toFixed(4)}° N` : '—';
+    $('detailGaugeZero').textContent = detail.gauge_zero_m != null ? `${Number(detail.gauge_zero_m).toFixed(3)} m RL` : '—';
+    $('detailOfficialStatus').textContent = detail.official_status || statusInfo(status).label;
+    $('officialSourceLink').href = detail.source_url || '#';
+    $('historyList').innerHTML = (detail.history || []).slice().reverse().map((item, index, list) => {
+      const previous = list[index + 1];
+      const delta = previous ? Number(item.value) - Number(previous.value) : null;
+      return `<div class="history-row"><span>${formatDate(item.observed_at)}</span><b>${Number(item.value).toFixed(levelDecimals(item.unit || unit))} ${escapeHtml(item.unit || unit)}</b><i class="${delta == null ? '' : delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta == null ? '—' : delta > 0 ? '↗' : delta < 0 ? '↘' : '→'}</i></div>`;
+    }).join('') || '<div class="empty-message">No observation history is available.</div>';
+    $('sourceInfo').innerHTML = `<p><b>Official status:</b> ${escapeHtml(detail.official_status || '—')}</p><p><b>Observation source:</b> ${detail.live ? 'Live station detail page' : 'Fallback snapshot'}</p><p><b>Observation unit:</b> ${escapeHtml(unit || '—')}</p><p><b>Thresholds:</b> ${detail.thresholds_verified === false ? 'Not verified for this station' : 'Station-specific and compatible with the displayed observation'}</p><p>Never compare values across stations unless their units and gauge datums are known to be compatible.</p>`;
+    renderRiverbed(detail);
+    renderTrendChart(detail);
+    renderMap();
+    renderStationTable();
+  }
+
+  async function loadForecast(id, detail) {
+    $('forecastChart').innerHTML = '<div class="loading-message">Loading river outlook…</div>';
+    try {
+      renderForecast(await fetchJson(`/api/forecast/${encodeURIComponent(id)}`), detail);
+    } catch (error) {
+      $('forecastChart').innerHTML = '<div class="chart-placeholder">River outlook is temporarily unavailable.</div>';
+      $('forecastMessage').textContent = error.message;
+    }
+  }
+
+  async function selectStation(id) {
+    state.selectedId = String(id);
+    renderMap();
+    renderStationTable();
+    try {
+      const detail = await fetchJson(`/api/stations/${encodeURIComponent(id)}`);
+      renderDetail(detail);
+      await Promise.allSettled([loadWeather(detail.latitude, detail.longitude, detail.name), loadForecast(id, detail)]);
+    } catch (error) {
+      showToast('Station unavailable', error.message);
+    }
+  }
+
+  function weatherDescription(code) {
+    if ([0].includes(code)) return 'Clear';
+    if ([1,2].includes(code)) return 'Partly cloudy';
+    if ([3].includes(code)) return 'Overcast';
+    if ([45,48].includes(code)) return 'Fog';
+    if ([51,53,55,56,57].includes(code)) return 'Drizzle';
+    if ([61,63,65,66,67,80,81,82].includes(code)) return 'Rain';
+    if ([71,73,75,77,85,86].includes(code)) return 'Snow';
+    if ([95,96,99].includes(code)) return 'Thunderstorm';
+    return 'Mixed weather';
+  }
+
+  function weatherSymbol(code) {
+    if (code === 0) return '☀';
+    if ([1,2].includes(code)) return '⛅';
+    if ([3,45,48].includes(code)) return '☁';
+    if ([95,96,99].includes(code)) return '⛈';
+    if ([71,73,75,77,85,86].includes(code)) return '❄';
+    return '🌧';
+  }
+
+  function renderWeather(data, place) {
+    const current = data.current || {};
+    $('weatherTemp').textContent = current.temperature_c != null ? `${Math.round(current.temperature_c)}°C` : '—';
+    $('weatherCondition').textContent = data.unavailable ? 'Weather unavailable' : weatherDescription(Number(current.weather_code));
+    $('weatherPlace').textContent = place || 'Selected station';
+    $('weatherRain').textContent = current.precipitation_mm != null ? `${Number(current.precipitation_mm).toFixed(1)} mm` : '—';
+    $('weatherHumidity').textContent = current.humidity != null ? `${Math.round(current.humidity)}%` : '—';
+    $('weatherWind').textContent = current.wind_kmh != null ? `${Math.round(current.wind_kmh)} km/h` : '—';
+    $('weatherPressure').textContent = current.pressure_hpa != null ? `${Math.round(current.pressure_hpa)} hPa` : '—';
+    $('currentWeatherIcon').textContent = weatherSymbol(Number(current.weather_code));
+    $('weatherSourcePill').textContent = data.stale ? 'Open-Meteo · stale cache' : data.fallback ? 'Fixture weather' : 'Open-Meteo live';
+    $('weatherSourceSide').textContent = data.stale ? 'Open-Meteo cached response' : data.fallback ? 'Fixture weather' : 'Open-Meteo hourly forecast';
+    $('hourlyForecast').innerHTML = (data.hourly || []).map((hour, index) => `<article class="hour-card ${index === 0 ? 'active' : ''}"><time>${formatTime(hour.time)}</time><div class="weather-symbol-static" aria-hidden="true">${weatherSymbol(Number(hour.weather_code))}</div><strong>${hour.temperature_c != null ? Math.round(hour.temperature_c) : '—'}°</strong><small>${hour.precipitation_mm != null ? Number(hour.precipitation_mm).toFixed(1) : '0.0'} mm</small><em>${hour.precipitation_probability ?? 0}% chance</em></article>`).join('') || '<div class="empty-message">No hourly weather forecast is available.</div>';
+  }
+
+  async function loadWeather(lat = 34.0837, lon = 74.7973, place = 'Srinagar') {
+    $('hourlyForecast').innerHTML = '<div class="loading-message">Loading hourly weather…</div>';
+    try {
+      renderWeather(await fetchJson(`/api/weather?lat=${encodeURIComponent(lat || 34.0837)}&lon=${encodeURIComponent(lon || 74.7973)}`), place);
+    } catch (error) {
+      renderWeather({ unavailable: true, current: {}, hourly: [] }, place);
+      showToast('Weather unavailable', error.message);
+    }
+  }
+
+  function renderReleases(data) {
+    $('releaseSourcePill').textContent = data.configured ? (data.live ? 'Verified live feed' : 'Feed unavailable') : 'Not configured';
+    if (!data.configured) {
+      $('releaseContent').innerHTML = '<div class="release-summary"><strong>No verified release feed configured</strong><small>The app intentionally does not display estimated dam releases. Configure RESERVOIR_FEED_URL only with an authoritative JSON source.</small></div>';
+      return;
+    }
+    if (!(data.items || []).length) {
+      $('releaseContent').innerHTML = `<div class="release-summary"><strong>Release data unavailable</strong><small>${escapeHtml(data.error || 'The configured source returned no current records.')}</small></div>`;
+      return;
+    }
+    $('releaseContent').innerHTML = data.items.slice(0, 4).map(item => `<a class="release-row" href="${escapeHtml(item.source_url || '#')}" target="_blank" rel="noopener"><span class="release-icon">♒</span><div><b>${escapeHtml(item.name)}</b><small>${formatDate(item.observed_at)}</small></div><strong>${escapeHtml(item.release)} ${escapeHtml(item.unit)}</strong></a>`).join('');
+  }
+
+  async function loadReleases() {
+    try { renderReleases(await fetchJson('/api/releases')); }
+    catch (error) { renderReleases({ configured: true, live: false, items: [], error: error.message }); }
+  }
+
+  async function loadDashboard(force = false) {
+    if (state.loading) return;
+    state.loading = true;
+    $('refreshGlyph').style.animation = 'spin .8s linear infinite';
+    try {
+      state.dashboard = await fetchJson(`/api/dashboard${force ? '?refresh=1' : ''}`);
+      renderMetrics();
+      populateDistricts();
+      renderMap();
+      renderStationTable();
+      renderAlerts();
+      renderSourceState();
+      const preferred = state.dashboard.stations.find(station => String(station.id) === state.selectedId) || state.dashboard.stations.find(station => statusInfo(station.status).rank >= 1) || state.dashboard.stations[0];
+      if (preferred) await selectStation(preferred.id);
+      state.refreshSeconds = 180;
+    } catch (error) {
+      showToast('Dashboard unavailable', error.message);
+    } finally {
+      state.loading = false;
+      $('refreshGlyph').style.animation = '';
+    }
+  }
+
+  function bindEvents() {
+    $('filterToggle').addEventListener('click', () => $('filterDrawer').classList.toggle('hidden'));
+    $('districtFilter').addEventListener('change', event => { state.district = event.target.value; renderMap(); });
+    $('statusFilter').addEventListener('change', event => { state.status = event.target.value; renderMap(); });
+    $('mapSearch').addEventListener('input', event => { state.search = event.target.value; renderMap(); });
+    $('resetFilters').addEventListener('click', () => { state.district = 'all'; state.status = 'all'; state.search = ''; $('districtFilter').value = 'all'; $('statusFilter').value = 'all'; $('mapSearch').value = ''; renderMap(); });
+    $('stationSearch').addEventListener('input', event => { state.stationSearch = event.target.value; renderStationTable(); });
+    $('refreshButton').addEventListener('click', () => loadDashboard(true));
+    $('refreshWeather').addEventListener('click', () => { const detail = state.selectedDetail || {}; loadWeather(detail.latitude, detail.longitude, detail.name); });
+    $('viewAllAlerts').addEventListener('click', () => { state.status = 'warning'; $('statusFilter').value = 'warning'; renderMap(); $('mapCard').scrollIntoView({ behavior: 'smooth' }); });
+    $('followStation').addEventListener('click', () => showToast('Station followed', `${state.selectedDetail?.name || 'The station'} was added to this browser session's watchlist.`));
+    $('themeButton').addEventListener('click', () => { const root = document.documentElement; root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; });
+    $('menuButton').addEventListener('click', () => { $('sidebar').classList.add('open'); $('mobileOverlay').classList.add('open'); });
+    $('mobileOverlay').addEventListener('click', () => { $('sidebar').classList.remove('open'); $('mobileOverlay').classList.remove('open'); });
+    $$('[data-scroll]').forEach(button => button.addEventListener('click', () => { const target = $(button.dataset.scroll); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('sidebar').classList.remove('open'); $('mobileOverlay').classList.remove('open'); }));
+    $$('.detail-tabs button').forEach(button => button.addEventListener('click', () => { $$('.detail-tabs button').forEach(item => item.classList.remove('active')); $$('.tab-panel').forEach(panel => panel.classList.remove('active')); button.classList.add('active'); document.querySelector(`[data-panel="${button.dataset.tab}"]`)?.classList.add('active'); }));
+  }
+
+  function startClock() {
+    const tick = () => {
+      $('headerTime').textContent = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date());
+      state.refreshSeconds = Math.max(0, state.refreshSeconds - 1);
+      $('refreshCountdown').textContent = `${String(Math.floor(state.refreshSeconds / 60)).padStart(2, '0')}:${String(state.refreshSeconds % 60).padStart(2, '0')}`;
+      if (state.refreshSeconds === 0) loadDashboard(true);
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  bindEvents();
+  startClock();
+  Promise.allSettled([loadDashboard(), loadReleases()]);
+})();
 </script>
-<script src="static/app.js"></script>
 </body>
 </html>

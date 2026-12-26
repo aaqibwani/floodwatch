@@ -1,126 +1,41 @@
-# FloodWatch J&K — Dark Monitoring Dashboard MVP
+# FloodWatch production build
 
-A Docker-ready flood-monitoring MVP for Jammu & Kashmir. The interface follows the approved dark operations-dashboard mockup and uses the existing live J&K river/rainfall adapters.
+Production-oriented J&K river monitoring dashboard with live river observations, station-specific thresholds, an animated river cross-section, hourly Open-Meteo weather, fallback data, health checks, secure headers, rate limiting and automated source-parser validation.
 
-## What changed in this version
+## Critical correction
 
-- Replaced the earlier public landing-page layout with the dark monitoring-dashboard layout.
-- Added a self-contained vector river map. It does not depend on Leaflet, external map tiles, or CDN stylesheets, preventing the oversized/broken map tiles seen in the previous build.
-- Integrated the animated river cross-section directly into the selected-station panel.
-- Water is clipped inside the basin; brown terrain remains land around and beneath the channel.
-- Warning, danger, highest-flood, and current-level markings move or position themselves from each station's actual units and thresholds.
-- Preserved feet-based gauges and absolute-metre reduced-level stations without converting or comparing incompatible units.
-- Added clickable station markers, risk filters, station search, alert cards, rainfall summaries, station history, live refresh, source-health states, and responsive layouts.
-- Forecast and reservoir-release areas are explicitly labelled as unconnected instead of displaying invented values.
+`Below Warning Level` is explicitly classified as `normal` before the generic warning rule. This prevents live normal stations from appearing yellow.
 
-## Run with Docker
+## Run
 
 ```bash
-unzip floodwatch-jk-dark-mvp.zip
-cd floodwatch-jk-dark-mvp
 cp .env.example .env
+# Configure APP_CONTACT and SECURITY_CONTACT.
 docker compose up --build -d
 ```
 
-Open:
-
-```text
-http://localhost:8080
-```
-
-Check status and logs:
+Open `http://localhost:8080`. Validate with:
 
 ```bash
-docker compose ps
-docker compose logs -f
 curl http://localhost:8080/healthz
+curl http://localhost:8080/readyz
 curl http://localhost:8080/api/health
+python scripts/smoke_test.py
 ```
 
-Stop:
+When deploying behind HTTPS, set `FORCE_HTTPS=true` and list the public host in `TRUSTED_HOSTS`. Render users should configure these environment variables in the service dashboard.
 
-```bash
-docker compose down
-```
+## Operational controls included
 
-## Updating an existing deployment
+- Gunicorn, non-root read-only container, dropped capabilities and health check.
+- Request IDs, structured logs, bounded retries/timeouts, caching and stale fallback.
+- Security headers, CSP, host validation, optional HTTPS enforcement and API rate limiting.
+- `/healthz`, `/readyz`, `/api/health`, `/metrics`, privacy/terms and security contact.
+- CI tests, Docker build validation and scheduled live-source parser check.
+- Visual status regression tests in the packaged validation report.
 
-From the directory containing the new archive:
+External approvals, authoritative data-sharing permission, emergency-contact verification and hosting-provider uptime alert configuration remain organisational responsibilities rather than code controls.
 
-```bash
-docker compose down
-cd ..
-rm -rf floodwatch-jk-dark-mvp
-unzip floodwatch-jk-dark-mvp.zip
-cd floodwatch-jk-dark-mvp
-cp .env.example .env
-docker compose up --build -d
-```
+## Upgrading an existing deployment
 
-To use another host port, set this in `.env`:
-
-```env
-HOST_PORT=8090
-```
-
-## Live and fixture modes
-
-The default is live mode:
-
-```env
-DATA_MODE=live
-```
-
-For a deterministic offline demonstration:
-
-```env
-DATA_MODE=fixture
-```
-
-Then rebuild/restart:
-
-```bash
-docker compose up --build -d
-```
-
-## API routes
-
-- `GET /api/dashboard`
-- `GET /api/dashboard?refresh=1`
-- `GET /api/stations/{station_id}`
-- `GET /api/stations/{station_id}?refresh=1`
-- `GET /api/health`
-- `GET /healthz`
-
-## Front-end integration point
-
-The station riverbed is updated from the selected station detail response. For manual demonstrations, the browser exposes:
-
-```javascript
-window.FloodWatch.setRiverLevel(level, oneHourChange)
-```
-
-The normal production path is:
-
-1. Fetch `/api/dashboard`.
-2. Select a station.
-3. Fetch `/api/stations/{id}`.
-4. Render its current value, unit, warning, danger, HFL, history, and hourly trend.
-
-## Data limitations
-
-- The current official source primarily covers the Kashmir division gauge network; this is not yet complete UT-wide coverage.
-- Reservoir-release data is not included in the connected source and is shown as unavailable.
-- A forecast card is included as an integration placeholder for an official CWC or Google Flood Forecasting adapter.
-- The bundled fallback snapshot is a resilience mechanism and is clearly identified when used.
-- Public river readings do not replace evacuation orders or district-administration instructions.
-
-## Verification
-
-The package includes parser and API tests:
-
-```bash
-DATA_MODE=fixture python -m unittest discover -s tests -v
-```
-
-The current build passes 11 tests and has no external front-end runtime dependency.
+Follow [`UPGRADE.md`](UPGRADE.md). Rebuild with `--no-cache` so the corrected status parser and versioned browser assets replace the earlier image.
