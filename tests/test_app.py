@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["DATA_MODE"] = "fixture"
 os.environ["APP_CONTACT"] = "test@example.com"
@@ -21,7 +22,8 @@ FIXTURES = ROOT / "tests" / "fixtures"
 
 
 class ParserTests(unittest.TestCase):
-    def test_dashboard_status_and_units(self) -> None:
+    @patch('app._current_observation', return_value=True)
+    def test_dashboard_status_and_units(self, _current) -> None:
         stations = parse_live_dashboard((FIXTURES / "dashboard.html").read_text())
         self.assertEqual(len(stations), 3)
         by_id = {item["id"]: item for item in stations}
@@ -38,12 +40,14 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(_status_from_text("Danger Level"), "danger")
 
 
-    def test_current_source_below_warning_stations_are_all_normal(self) -> None:
+    @patch('app._current_observation', return_value=True)
+    def test_current_source_below_warning_stations_are_all_normal(self, _current) -> None:
         stations = parse_live_dashboard((FIXTURES / "live-current.html").read_text())
         self.assertEqual(len(stations), 17)
         self.assertTrue(all(item["status"] == "normal" for item in stations))
 
-    def test_detail_thresholds_and_falling_trend(self) -> None:
+    @patch('app._current_observation', return_value=True)
+    def test_detail_thresholds_and_falling_trend(self, _current) -> None:
         station = {"id": "2", "name": "Pampore", "river": "Jhelum", "district": "Pulwama", "status": "warning"}
         detail = parse_detail_html((FIXTURES / "detail.html").read_text(), station)
         self.assertTrue(detail["thresholds_verified"])
@@ -52,7 +56,8 @@ class ParserTests(unittest.TestCase):
         self.assertAlmostEqual(detail["trend_1h"], -0.07)
         self.assertEqual(detail["status"], "warning")
 
-    def test_trend_outlook_is_labelled_non_official(self) -> None:
+    @patch('app._current_observation', return_value=True)
+    def test_trend_outlook_is_labelled_non_official(self, _current) -> None:
         station = {"id": "2", "name": "Pampore", "river": "Jhelum", "district": "Pulwama", "status": "warning"}
         detail = parse_detail_html((FIXTURES / "detail.html").read_text(), station)
         outlook = trend_outlook(detail)
@@ -60,6 +65,36 @@ class ParserTests(unittest.TestCase):
         self.assertFalse(outlook["official"])
         self.assertEqual(outlook["source_type"], "trend")
         self.assertGreaterEqual(len(outlook["points"]), 8)
+
+
+    def test_missing_live_fields_do_not_reuse_archived_readings(self) -> None:
+        readings = parse_live_dashboard('<a href="DetailsPage.aspx?id=1">Sangam</a>')
+        station = readings[0]
+        self.assertIsNone(station["observed_at"])
+        self.assertIsNone(station["gauge_value"])
+        self.assertIsNone(station["reduced_level_m"])
+        self.assertEqual(station["status"], "no-data")
+
+    def test_stale_observation_has_no_trend_forecast(self) -> None:
+        detail = {
+            "current_value": 12.0,
+            "current_unit": "ft",
+            "observed_at": "2000-07-25T16:02:00+05:30",
+            "history": [
+                {"observed_at": "2000-07-25T15:02:00+05:30", "value": 11.0, "unit": "ft"},
+                {"observed_at": "2000-07-25T16:02:00+05:30", "value": 12.0, "unit": "ft"},
+            ],
+        }
+        self.assertFalse(trend_outlook(detail)["available"])
+
+
+    @patch('app._current_observation', return_value=True)
+    def test_mixed_threshold_units_are_not_verified(self, _current) -> None:
+        html = (FIXTURES / "detail.html").read_text(encoding="utf-8")
+        html = html.replace("Danger Level: 1590.334 m", "Danger Level: 1590.334 ft")
+        detail = parse_detail_html(html, {"id": "2", "status": "warning"})
+        self.assertFalse(detail["thresholds_verified"])
+        self.assertEqual(detail["status"], "warning")
 
 
 class ApiTests(unittest.TestCase):
@@ -91,7 +126,7 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(detail["thresholds_verified"])
         self.assertAlmostEqual(detail["trend_1h"], -0.07)
         forecast = self.client.get("/api/forecast/2").get_json()
-        self.assertTrue(forecast["available"])
+        self.assertFalse(forecast["available"])
         weather = self.client.get("/api/weather?lat=34.0&lon=74.9").get_json()
         self.assertGreaterEqual(len(weather["hourly"]), 12)
 

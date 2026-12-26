@@ -25,8 +25,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "data" / "fallback_snapshot.json"
 IST = timezone(timedelta(hours=5, minutes=30))
-RIVER_URL = os.getenv("RIVER_SOURCE_URL", "https://kashmirfloodwatch.com/RiverWatch.aspx")
-DETAIL_URL = os.getenv("RIVER_DETAIL_URL", "https://kashmirfloodwatch.com/DetailsPage.aspx?id={}")
+RIVER_URL = os.getenv("RIVER_SOURCE_URL") or "https://kashmirfloodwatch.com/RiverWatch.aspx"
+DETAIL_URL = os.getenv("RIVER_DETAIL_URL") or "https://kashmirfloodwatch.com/DetailsPage.aspx?id={}"
 WEATHER_URL = os.getenv("WEATHER_SOURCE_URL", "https://api.open-meteo.com/v1/forecast")
 GOOGLE_FLOOD_URL = "https://floodforecasting.googleapis.com/v1/gauges:queryGaugeForecasts"
 APP_VERSION = os.getenv("APP_VERSION", "2.1.0")
@@ -115,6 +115,9 @@ class StaleCache:
 
 
 CACHE = StaleCache()
+DASHBOARD_LOCK = threading.Lock()
+DASHBOARD_LAST_ATTEMPT = float("-inf")
+RIVER_MAX_OBSERVATION_AGE_SECONDS = int(os.getenv("RIVER_MAX_OBSERVATION_AGE_SECONDS", "10800"))
 REQUEST_COUNTS: dict[str, deque[float]] = defaultdict(deque)
 METRICS = defaultdict(int)
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "180"))
@@ -122,6 +125,19 @@ RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "180"))
 
 def _now() -> datetime:
     return datetime.now(IST)
+
+
+def _current_observation(value: str | None, now: datetime | None = None) -> bool:
+    if not value:
+        return False
+    try:
+        observed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return False
+    if observed.tzinfo is None:
+        return False
+    age = ((now or _now()) - observed).total_seconds()
+    return -300 <= age <= RIVER_MAX_OBSERVATION_AGE_SECONDS
 
 
 def _normalise(value: str) -> str:
@@ -190,6 +206,7 @@ def _thresholds_valid(warning: float | None, danger: float | None, hfl: float | 
 def _fallback_dashboard(error: str | None = None) -> dict[str, Any]:
     data = json.loads(json.dumps(FALLBACK))
     data.pop("details", None)
+    data.pop("fallback_details", None)
     data.update(
         {
             "live": False,
@@ -212,10 +229,12 @@ def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
 
     for anchor in soup.find_all("a", href=True):
         href = anchor.get("href", "")
-        if "DetailsPage.aspx" not in href:
+        link = urlparse(href)
+        if link.path.rsplit("/", 1)[-1].lower() != "detailspage.aspx":
             continue
-        station_id = parse_qs(urlparse(href).query).get("id", [None])[0]
-        if not station_id or station_id in seen:
+        fields = {key.lower(): values for key, values in parse_qs(link.query).items()}
+        station_id = fields.get("id", [None])[0]
+        if not station_id or not re.fullmatch(r"[0-9]{1,12}", station_id) or station_id in seen:
             continue
         text = _normalise(" ".join(anchor.stripped_strings))
         if not text:
@@ -224,13 +243,13 @@ def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
         date_match = re.search(r"\d{1,2}\s+[A-Za-z]{3}\s+\d{4}", text)
         time_match = re.search(r"\d{1,2}:\d{2}\s*(?:AM|PM)", text, re.I)
         metres = re.findall(r"(\d{4}(?:\.\d+)?)\s*m\b", text, re.I)
-        feet = re.findall(r"(\d+(?:\.\d+)?)\s*(?:Feet|ft)\b", text, re.I)
+        feet = re.findall(r"(-?\d+(?:\.\d+)?)\s*(?:Feet|ft)\b", text, re.I)
         official_status_found = _extract_official_status(text)
         cut = len(text)
         for match in (date_match, re.search(r"\d{4}(?:\.\d+)?\s*m", text)):
             if match:
                 cut = min(cut, match.start())
-        observed_at = base.get("observed_at")
+        observed_at = None
         if date_match and time_match:
             try:
                 observed_at = datetime.strptime(
@@ -238,17 +257,19 @@ def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
                 ).replace(tzinfo=IST).isoformat()
             except ValueError:
                 pass
-        official_status = official_status_found or base.get("official_status")
+        official_status = official_status_found
+        stale = not _current_observation(observed_at)
         base.update(
             {
                 "id": station_id,
                 "name": _normalise(text[:cut]) or base.get("name") or f"Station {station_id}",
-                "reduced_level_m": float(metres[-1]) if metres else base.get("reduced_level_m"),
-                "gauge_value": float(feet[-1]) if feet else base.get("gauge_value"),
-                "gauge_unit": "ft" if feet else base.get("gauge_unit"),
+                "reduced_level_m": float(metres[-1]) if metres else None,
+                "gauge_value": float(feet[-1]) if feet else None,
+                "gauge_unit": "ft" if feet else None,
                 "observed_at": observed_at,
                 "official_status": official_status,
-                "status": _status_from_text(official_status),
+                "status": "no-data" if stale or not (metres or feet) else _status_from_text(official_status),
+                "stale": stale,
                 "detail_url": urljoin(RIVER_URL, href),
             }
         )
@@ -267,15 +288,24 @@ def load_dashboard() -> dict[str, Any]:
         raise ValueError("The upstream River Watch page did not return a complete station list")
     status_counts: dict[str, int] = defaultdict(int)
     unknown_statuses: list[str] = []
+    fresh = 0
+    stale = 0
+    missing = 0
     for station in stations:
         status_counts[station.get("status", "no-data")] += 1
-        if station.get("status") == "no-data":
+        if not station.get("observed_at") or (station.get("gauge_value") is None and station.get("reduced_level_m") is None):
+            missing += 1
+        elif station.get("stale"):
+            stale += 1
+        else:
+            fresh += 1
+        if _status_from_text(station.get("official_status")) == "no-data":
             unknown_statuses.append(str(station.get("name") or station.get("id")))
     return {
         "stations": stations,
-        "live": True,
+        "live": fresh > 0,
         "fallback": False,
-        "stale": False,
+        "stale": fresh == 0,
         "retrieved_at": _now().isoformat(),
         "source_updated_at": max((station.get("observed_at") or "" for station in stations), default=None),
         "source_name": FALLBACK.get("source_name", "J&K Flood Early Warning System"),
@@ -283,11 +313,39 @@ def load_dashboard() -> dict[str, Any]:
         "coverage_note": FALLBACK.get("coverage_note"),
         "data_quality": {
             "station_count": len(stations),
+            "fresh_station_count": fresh,
+            "max_observation_age_seconds": RIVER_MAX_OBSERVATION_AGE_SECONDS,
+            "stale_station_count": stale,
+            "missing_observation_count": missing,
             "status_counts": dict(status_counts),
             "unknown_status_stations": unknown_statuses,
             "parser_ok": not unknown_statuses,
         },
     }
+
+
+def get_dashboard(force: bool = False) -> dict[str, Any]:
+    global DASHBOARD_LAST_ATTEMPT
+    ttl = int(os.getenv("CACHE_TTL_SECONDS", "180"))
+    with DASHBOARD_LOCK:
+        fresh, previous = CACHE.get("dashboard")
+        now = time.monotonic()
+        if fresh and (not force or now - DASHBOARD_LAST_ATTEMPT < min(ttl, 30)):
+            return previous
+        DASHBOARD_LAST_ATTEMPT = now
+        try:
+            dashboard = load_dashboard()
+        except (requests.RequestException, ValueError) as exc:
+            error = f"River source unavailable ({type(exc).__name__})"
+            logger.warning(json.dumps({"event": "river_source_unavailable", "error_type": type(exc).__name__}))
+            dashboard = previous or _fallback_dashboard(error)
+            quality = dict(dashboard.get("data_quality", {}))
+            quality["stale_station_count"] = quality.get("stale_station_count", 0) + quality.get("fresh_station_count", 0)
+            quality["fresh_station_count"] = 0
+            quality["station_count"] = len(dashboard.get("stations", []))
+            dashboard = {**dashboard, "live": False, "stale": True, "fallback": True, "error": error, "data_quality": quality}
+            ttl = min(ttl, 60)
+        return CACHE.set("dashboard", ttl, dashboard)
 
 
 def _extract_threshold(text: str, label: str) -> tuple[float | None, str | None]:
@@ -354,8 +412,12 @@ def parse_detail_html(html: str, station: dict[str, Any]) -> dict[str, Any]:
         current_value = _safe_float(station.get("gauge_value" if current_unit == "ft" else "reduced_level_m"))
         observed_at = station.get("observed_at")
 
-    verified = _thresholds_valid(warning, danger, hfl) and threshold_unit == current_unit
+    history = [point for point in history if point["unit"] == current_unit]
+    verified = _thresholds_valid(warning, danger, hfl) and warning_unit == danger_unit == hfl_unit == current_unit
+    current = current_value is not None and _current_observation(observed_at)
     status = _status_from_thresholds(current_value, warning, danger, hfl) if verified else station.get("status", "no-data")
+    if not current:
+        status = "no-data"
     return {
         **station,
         "current_value": current_value,
@@ -372,15 +434,16 @@ def parse_detail_html(html: str, station: dict[str, Any]) -> dict[str, Any]:
         "observed_at": observed_at,
         "history": history[-48:],
         "source_url": DETAIL_URL.format(station["id"]),
-        "live": True,
-        "fallback": False,
-        "stale": False,
+        "live": current,
+        "fallback": not history,
+        "stale": not current,
         "retrieved_at": _now().isoformat(),
     }
 
 
 def generic_detail(station: dict[str, Any], error: str | None = None) -> dict[str, Any]:
-    detail = json.loads(json.dumps(FALLBACK.get("details", {}).get(str(station["id"]), {})))
+    saved_details = FALLBACK.get("details") or FALLBACK.get("fallback_details", {})
+    detail = json.loads(json.dumps(saved_details.get(str(station["id"]), {})))
     if detail:
         history = detail.get("history", [])
         detail["trend_1h"] = _trend(history, 1)
@@ -399,8 +462,9 @@ def generic_detail(station: dict[str, Any], error: str | None = None) -> dict[st
             )
         detail.update({"live": False, "fallback": True, "stale": True, "error": error})
         return detail
-    current = _safe_float(station.get("gauge_value")) or _safe_float(station.get("reduced_level_m"))
-    unit = station.get("gauge_unit") or "m"
+    gauge = _safe_float(station.get("gauge_value"))
+    current = gauge if gauge is not None else _safe_float(station.get("reduced_level_m"))
+    unit = (station.get("gauge_unit") or "ft") if gauge is not None else "m"
     return {
         **station,
         "current_value": current,
@@ -423,7 +487,7 @@ def generic_detail(station: dict[str, Any], error: str | None = None) -> dict[st
 
 
 def get_station_summary(station_id: str) -> dict[str, Any] | None:
-    dashboard = CACHE.load("dashboard", int(os.getenv("CACHE_TTL_SECONDS", "180")), load_dashboard, allow_stale=True)
+    dashboard = get_dashboard()
     return next((item for item in dashboard.get("stations", []) if str(item.get("id")) == station_id), None)
 
 
@@ -433,12 +497,15 @@ def load_station_detail(station_id: str) -> dict[str, Any]:
         raise KeyError("Station not found")
     if os.getenv("DATA_MODE", "live").lower() == "fixture":
         return generic_detail(station, "Fixture mode")
-    response = HTTP.get(DETAIL_URL.format(station_id), timeout=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18")))
-    response.raise_for_status()
-    detail = parse_detail_html(response.text, station)
-    if detail.get("current_value") is None:
-        raise ValueError("No usable station reading was found on the detail page")
-    return detail
+    try:
+        response = HTTP.get(DETAIL_URL.format(station_id), timeout=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18")))
+        response.raise_for_status()
+        detail = parse_detail_html(response.text, station)
+        if detail["current_value"] is not None and detail["history"]:
+            return detail
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning(json.dumps({"event": "station_source_unavailable", "station_id": station_id, "error_type": type(exc).__name__}))
+    return generic_detail(station, "Station detail source unavailable")
 
 
 def load_weather(lat: float, lon: float) -> dict[str, Any]:
@@ -531,10 +598,17 @@ def _linear_slope(history: list[dict[str, Any]]) -> float:
 
 
 def trend_outlook(detail: dict[str, Any]) -> dict[str, Any]:
-    history = detail.get("history", [])
+    history = [
+        point for point in detail.get("history", [])
+        if point.get("unit") == detail.get("current_unit") and _current_observation(point.get("observed_at"))
+    ]
     current = _safe_float(detail.get("current_value"))
-    if current is None:
-        return {"available": False, "source_type": "none", "message": "No current observation is available."}
+    if (
+        current is None or detail.get("fallback") or detail.get("stale")
+        or not _current_observation(detail.get("observed_at"))
+        or len({point["observed_at"] for point in history}) < 2
+    ):
+        return {"available": False, "source_type": "none", "message": "A recent station observation and compatible history are required."}
     slope = _linear_slope(history)
     observed_range = max([abs(float(item["value"]) - current) for item in history] or [0.1])
     max_slope = max(0.02, observed_range / max(1, len(history) - 1) * 2.5)
@@ -549,6 +623,7 @@ def trend_outlook(detail: dict[str, Any]) -> dict[str, Any]:
         "available": True,
         "official": False,
         "source_type": "trend",
+        "thresholds_compatible": bool(detail.get("thresholds_verified")),
         "source": "Trend-based outlook",
         "issued_at": _now().isoformat(),
         "unit": detail.get("current_unit"),
@@ -584,8 +659,18 @@ def google_forecast(station_id: str, detail: dict[str, Any]) -> dict[str, Any] |
     if not forecasts:
         return None
     latest = max(forecasts, key=lambda item: item.get("issuedTime", ""))
-    scale = float(config.get("scale", 1))
-    offset = float(config.get("offset", 0))
+    scale = _safe_float(config.get("scale", 1))
+    offset = _safe_float(config.get("offset", 0))
+    unit = config.get("unit")
+    if scale is None or offset is None or not isinstance(unit, str) or not unit.strip():
+        return None
+    issued_at = latest.get("issuedTime")
+    try:
+        issued = datetime.fromisoformat(issued_at)
+    except (TypeError, ValueError):
+        return None
+    if issued.tzinfo is None or not -300 <= (_now() - issued).total_seconds() <= 86400:
+        return None
     points = []
     for row in latest.get("forecastRanges", []):
         value = _safe_float(row.get("value"))
@@ -599,8 +684,14 @@ def google_forecast(station_id: str, detail: dict[str, Any]) -> dict[str, Any] |
         "official": True,
         "source_type": "google",
         "source": "Google Flood Forecasting API",
-        "issued_at": latest.get("issuedTime"),
-        "unit": config.get("unit") or detail.get("current_unit"),
+        "issued_at": issued_at,
+        "unit": unit,
+        "thresholds_compatible": (
+            config.get("thresholds_compatible") is True
+            and config.get("datum") == "station"
+            and unit == detail.get("threshold_unit")
+            and bool(detail.get("thresholds_verified"))
+        ),
         "points": points,
         "confidence": "provider model",
         "message": "Model forecast supplied by the configured Google Flood Forecasting gauge mapping.",
@@ -609,12 +700,14 @@ def google_forecast(station_id: str, detail: dict[str, Any]) -> dict[str, Any] |
 
 def load_forecast(station_id: str) -> dict[str, Any]:
     detail = CACHE.load(f"detail:{station_id}", int(os.getenv("DETAIL_CACHE_TTL_SECONDS", "300")), lambda: load_station_detail(station_id), allow_stale=True)
+    if os.getenv("DATA_MODE", "live").lower() == "fixture":
+        return trend_outlook(detail)
     try:
         provider = google_forecast(station_id, detail)
         if provider:
             return provider
     except Exception as exc:
-        logger.warning(json.dumps({"event": "google_forecast_error", "station_id": station_id, "error": str(exc)}))
+        logger.warning(json.dumps({"event": "google_forecast_error", "station_id": station_id, "error_type": type(exc).__name__}))
     return trend_outlook(detail)
 
 
@@ -625,10 +718,16 @@ def load_releases() -> dict[str, Any]:
     response = HTTP.get(url, timeout=15)
     response.raise_for_status()
     payload = response.json()
-    items = payload.get("items", payload if isinstance(payload, list) else [])
+    items = payload.get("items", []) if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        raise ValueError("Invalid reservoir-release feed")
+    items = [item for item in items if isinstance(item, dict)]
     cleaned = []
     for item in items[:20]:
-        cleaned.append({"name": str(item.get("name", "Unknown facility")), "release": item.get("release"), "unit": item.get("unit", "cusecs"), "observed_at": item.get("observed_at"), "source_url": item.get("source_url", url)})
+        link = item.get("source_url") or url
+        if not isinstance(link, str) or urlparse(link).scheme not in {"http", "https"}:
+            link = url
+        cleaned.append({"name": str(item.get("name", "Unknown facility")), "release": item.get("release"), "unit": item.get("unit", "cusecs"), "observed_at": item.get("observed_at"), "source_url": link})
     return {"configured": True, "live": True, "items": cleaned, "retrieved_at": _now().isoformat(), "source_url": url}
 
 
@@ -705,13 +804,7 @@ def terms() -> str:
 
 @app.get("/api/dashboard")
 def api_dashboard() -> Response:
-    if request.args.get("refresh") == "1":
-        CACHE.delete("dashboard")
-    try:
-        payload = CACHE.load("dashboard", int(os.getenv("CACHE_TTL_SECONDS", "180")), load_dashboard, allow_stale=True)
-    except Exception as exc:
-        payload = _fallback_dashboard(f"{type(exc).__name__}: {exc}")
-    return jsonify(payload)
+    return jsonify(get_dashboard(force=request.args.get("refresh") == "1"))
 
 
 @app.get("/api/stations/<station_id>")
@@ -747,8 +840,11 @@ def api_weather() -> tuple[Response, int] | Response:
 
 
 @app.get("/api/forecast/<station_id>")
-def api_forecast(station_id: str) -> Response:
-    return jsonify(CACHE.load(f"forecast:{station_id}", int(os.getenv("FORECAST_CACHE_TTL_SECONDS", "900")), lambda: load_forecast(station_id), allow_stale=True))
+def api_forecast(station_id: str) -> tuple[Response, int] | Response:
+    try:
+        return jsonify(CACHE.load(f"forecast:{station_id}", int(os.getenv("FORECAST_CACHE_TTL_SECONDS", "900")), lambda: load_forecast(station_id), allow_stale=True))
+    except KeyError:
+        return jsonify({"error": "Station not found"}), 404
 
 
 @app.get("/api/releases")
@@ -761,10 +857,7 @@ def api_releases() -> Response:
 
 @app.get("/api/health")
 def api_health() -> Response:
-    try:
-        dashboard = CACHE.load("dashboard", 60, load_dashboard, allow_stale=True)
-    except Exception as exc:
-        dashboard = _fallback_dashboard(str(exc))
+    dashboard = get_dashboard()
     return jsonify(
         {
             "status": "ok",
@@ -777,6 +870,7 @@ def api_health() -> Response:
             "app_version": APP_VERSION,
             "rate_limit_per_minute": RATE_LIMIT_PER_MINUTE,
             "data_quality": dashboard.get("data_quality", {}),
+            "source_updated_at": dashboard.get("source_updated_at"),
             "time": _now().isoformat(),
         }
     )

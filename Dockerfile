@@ -14,7 +14,11 @@ RUN groupadd --system floodwatch && useradd --system --gid floodwatch --home-dir
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=floodwatch:floodwatch . .
+COPY --chown=floodwatch:floodwatch app.py ./
+COPY --chown=floodwatch:floodwatch data/ data/
+COPY --chown=floodwatch:floodwatch static/ static/
+COPY --chown=floodwatch:floodwatch templates/ templates/
+COPY --chown=floodwatch:floodwatch scripts/ scripts/
 USER floodwatch
 
 EXPOSE 8080

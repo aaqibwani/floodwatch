@@ -23,7 +23,7 @@
   };
 
   const safeNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-  const finiteOrNull = value => Number.isFinite(Number(value)) ? Number(value) : null;
+  const finiteOrNull = value => value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const cleanStatus = status => STATUS[status] ? status : 'no-data';
   const statusInfo = status => STATUS[cleanStatus(status)];
@@ -48,6 +48,19 @@
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
     return Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+  }
+
+  let selectionVersion = 0;
+  let weatherVersion = 0;
+
+  function currentObservation(station) {
+    const age = ageMinutes(station.observed_at);
+    const maxAge = state.dashboard?.data_quality?.max_observation_age_seconds ?? 10800;
+    return !station.stale && !station.fallback && age != null && age * 60 <= maxAge;
+  }
+
+  function currentStatus(station) {
+    return currentObservation(station) && !state.dashboard?.fallback ? cleanStatus(station.status) : 'no-data';
   }
 
   function formatAge(value) {
@@ -96,7 +109,7 @@
     if (!state.dashboard) return [];
     const term = state.search.trim().toLowerCase();
     return state.dashboard.stations.filter(station => {
-      const status = cleanStatus(station.status);
+      const status = currentStatus(station);
       if (state.district !== 'all' && station.district !== state.district) return false;
       if (state.status !== 'all' && status !== state.status) return false;
       if (term && !`${station.name} ${station.river} ${station.district}`.toLowerCase().includes(term)) return false;
@@ -107,7 +120,7 @@
   function renderMetrics() {
     const stations = state.dashboard?.stations || [];
     const counts = stations.reduce((acc, station) => {
-      const status = cleanStatus(station.status);
+      const status = currentStatus(station);
       acc[status] = (acc[status] || 0) + 1;
       return acc;
     }, {});
@@ -115,7 +128,7 @@
       { cls: '', icon: '⌁', label: 'Total Stations', value: stations.length, note: 'Across the monitored network' },
       { cls: 'normal', icon: '≈', label: 'Normal', value: counts.normal || 0, note: `${stations.length ? Math.round(((counts.normal || 0) / stations.length) * 100) : 0}% of stations` },
       { cls: 'warning', icon: '≈', label: 'Be Careful', value: counts.warning || 0, note: `${stations.length ? Math.round(((counts.warning || 0) / stations.length) * 100) : 0}% of stations` },
-      { cls: 'danger', icon: '≈', label: 'High / Very High Risk', value: (counts.danger || 0) + (counts.extreme || 0), note: (counts.danger || counts.extreme) ? 'Follow official advice' : 'No station above danger' }
+      { cls: 'danger', icon: '≈', label: 'High / Very High Risk', value: (counts.danger || 0) + (counts.extreme || 0), note: (counts.danger || counts.extreme) ? 'Follow official advice' : 'No current high-risk reports' }
     ];
     $('metricGrid').innerHTML = cards.map(card => `<article class="metric-card ${card.cls}"><div class="metric-icon">${card.icon}</div><div><span>${card.label}</span><strong>${card.value}</strong><small>${card.note}</small></div></article>`).join('');
   }
@@ -138,9 +151,9 @@
     const stations = filteredStations();
     $('stationMarkerLayer').innerHTML = stations.map(station => {
       const { x, y } = markerPosition(station);
-      const status = cleanStatus(station.status);
+      const status = currentStatus(station);
       const selected = String(station.id) === String(state.selectedId) ? 'selected' : '';
-      const stale = (ageMinutes(station.observed_at) ?? 0) > 180 ? 'stale' : '';
+      const stale = (!currentObservation(station) || state.dashboard?.fallback) ? 'stale' : '';
       return `<button class="station-marker ${status} ${selected} ${stale}" data-station-id="${escapeHtml(station.id)}" data-status="${status}" style="left:${x}%;top:${y}%;--marker-color:${statusInfo(status).color}" aria-label="${escapeHtml(station.name)}, ${statusInfo(status).label}"><span class="marker-core"></span><span class="marker-label"><b>${escapeHtml(station.name)}</b><small>${statusInfo(status).label} · ${formatLevel(station)}</small></span></button>`;
     }).join('');
     $$('[data-station-id]').forEach(button => button.addEventListener('click', () => selectStation(button.dataset.stationId)));
@@ -150,22 +163,27 @@
     const term = state.stationSearch.trim().toLowerCase();
     const stations = [...(state.dashboard?.stations || [])]
       .filter(station => !term || `${station.name} ${station.district} ${station.river}`.toLowerCase().includes(term))
-      .sort((a, b) => statusInfo(b.status).rank - statusInfo(a.status).rank || a.name.localeCompare(b.name));
+      .sort((a, b) => statusInfo(currentStatus(b)).rank - statusInfo(currentStatus(a)).rank || a.name.localeCompare(b.name));
     $('stationTableBody').innerHTML = stations.map(station => {
-      const status = cleanStatus(station.status);
-      const stale = (ageMinutes(station.observed_at) ?? 0) > 180;
+      const status = currentStatus(station);
+      const stale = !currentObservation(station) || state.dashboard?.fallback;
       return `<tr data-table-station="${escapeHtml(station.id)}" class="${String(station.id) === String(state.selectedId) ? 'selected' : ''}"><td><b>${escapeHtml(station.name)}</b></td><td>${escapeHtml(station.district || '—')}</td><td>${escapeHtml(station.river || '—')}</td><td>${formatLevel(station)}</td><td><span class="status-pill ${status}">${statusInfo(status).label}</span></td><td class="${stale ? 'stale-text' : ''}">${formatTime(station.observed_at)}${stale ? ' · stale' : ''}</td></tr>`;
     }).join('') || '<tr><td colspan="6" class="empty-message">No stations match the selected filters.</td></tr>';
     $$('[data-table-station]').forEach(row => row.addEventListener('click', () => selectStation(row.dataset.tableStation)));
   }
 
   function renderAlerts() {
-    const stations = [...(state.dashboard?.stations || [])].sort((a, b) => statusInfo(b.status).rank - statusInfo(a.status).rank || new Date(b.observed_at || 0) - new Date(a.observed_at || 0));
-    const alerts = stations.filter(station => statusInfo(station.status).rank >= 1).slice(0, 5);
+    const stations = state.dashboard?.stations || [];
+    const alerts = stations.filter(station => statusInfo(currentStatus(station)).rank >= 1)
+      .sort((a, b) => statusInfo(currentStatus(b)).rank - statusInfo(currentStatus(a)).rank)
+      .slice(0, 5);
+    const complete = stations.length > 0 && stations.every(station => currentStatus(station) !== 'no-data');
     $('alertList').innerHTML = alerts.length ? alerts.map(station => {
-      const status = cleanStatus(station.status);
-      return `<article class="alert-item ${status}" data-alert-station="${escapeHtml(station.id)}"><i style="--alert-color:${statusInfo(status).color}"></i><div><b>${escapeHtml(station.name)} (${escapeHtml(station.river || 'River')})</b><small>${statusInfo(status).label} · ${escapeHtml(station.official_status || 'Threshold event')}</small></div><time>${formatAge(station.observed_at)}</time></article>`;
-    }).join('') : '<div class="all-clear"><span>✓</span><div><b>No threshold alerts</b><small>All reporting stations are currently below their warning thresholds.</small></div></div>';
+      const status = currentStatus(station);
+      return `<article class="alert-item ${status}" data-alert-station="${escapeHtml(station.id)}"><i style="--alert-color:${statusInfo(status).color}"></i><div><b>${escapeHtml(station.name)}</b><small>${statusInfo(status).label} | ${escapeHtml(station.official_status || 'Threshold event')}</small></div><time>${escapeHtml(formatAge(station.observed_at))}</time></article>`;
+    }).join('') : complete
+      ? '<div class="all-clear">All monitored stations with current readings are below warning thresholds.</div>'
+      : '<div class="empty-message">Some or all station readings are unavailable or stale. An all-clear cannot be verified.</div>';
     $$('[data-alert-station]').forEach(item => item.addEventListener('click', () => selectStation(item.dataset.alertStation)));
     $('navAlertCount').textContent = alerts.length;
     $('navAlertCount').classList.toggle('hidden', alerts.length === 0);
@@ -173,19 +191,16 @@
 
   function renderSourceState() {
     const data = state.dashboard;
-    $('sidebarUpdated').textContent = formatDate(data.source_updated_at || data.retrieved_at);
+    const unknown = (data.stations || []).filter(station => currentStatus(station) === 'no-data').length;
+    $('sidebarUpdated').textContent = formatDate(data.source_updated_at);
     $('sidebarSource').textContent = data.source_name || 'J&K Flood Early Warning System';
-    $('systemStatusText').textContent = data.live ? 'River and weather feeds operational' : 'Fallback river snapshot active';
-    $('headerFreshness').textContent = data.live ? 'Updated just now' : 'Fallback mode';
-    const staleStations = (data.stations || []).filter(station => (ageMinutes(station.observed_at) ?? 0) > 180).length;
-    if (data.fallback || staleStations) {
-      $('sourceBanner').classList.remove('hidden');
-      $('sourceBanner').textContent = data.fallback
-        ? `Live river source unavailable. Showing a clearly marked fallback snapshot. ${data.error || ''}`
-        : `${staleStations} station reading${staleStations === 1 ? ' is' : 's are'} older than three hours. Confirm current conditions with the official source.`;
-    } else {
-      $('sourceBanner').classList.add('hidden');
-    }
+    $('systemStatusText').textContent = data.live ? 'River readings received' : 'Current river readings unavailable';
+    $('headerFreshness').textContent = data.fallback ? 'Fallback snapshot' : 'Latest river reading: ' + formatAge(data.source_updated_at);
+    $('sourceBanner').classList.toggle('hidden', !data.fallback && data.live && unknown === 0);
+    $('sourceBanner').textContent = data.fallback
+      ? 'Live river readings are unavailable. Showing historical observations.'
+      : !data.live ? 'The upstream source has no current river readings.'
+      : unknown + ' stations have stale, missing, or unverified readings.';
   }
 
   function statusAdvisory(status) {
@@ -310,29 +325,29 @@
     $('forecastSource').className = `source-pill ${data.official ? 'official' : 'derived'}`;
     $('forecastIssued').textContent = data.issued_at ? `Issued ${formatDate(data.issued_at)}` : 'No issue time available';
     $('forecastMessage').textContent = data.message || '';
-    if (!data.available || !(data.points || []).length) {
+    if (!data.available || data.stale || (data.source_type === 'trend' && !currentObservation(detail)) || !(data.points || []).length) {
       $('forecastChart').innerHTML = '<div class="chart-placeholder">No river outlook is available for this station.</div>';
       return;
     }
-    const thresholds = detail.thresholds_verified === false ? [] : [
+    const thresholds = data.thresholds_compatible === true && detail.thresholds_verified === true && data.unit === detail.threshold_unit ? [
       { label: 'Warning', value: detail.warning, className: 'warning' },
       { label: 'Danger', value: detail.danger, className: 'danger' },
       { label: 'HFL', value: detail.hfl, className: 'hfl' }
-    ];
+    ] : [];
     renderLineChart($('forecastChart'), data.points, { unit: data.unit || detail.current_unit, colour: data.official ? '#8b6dff' : '#34b6ff', thresholds, label: 'Short-term river outlook' });
   }
 
   function renderDetail(detail) {
     state.selectedDetail = detail;
-    const status = cleanStatus(detail.status);
+    const status = currentObservation(detail) ? cleanStatus(detail.status) : 'no-data';
     const unit = detail.current_unit || detail.threshold_unit || '';
     const current = finiteOrNull(detail.current_value);
     $('stationName').textContent = `${detail.name} (${detail.river || 'River'})`;
-    $('stationUpdated').textContent = `Last updated: ${formatDate(detail.observed_at)} · ${formatAge(detail.observed_at)}${detail.fallback ? ' · fallback' : ''}`;
+    $('stationUpdated').textContent = `Observed: ${formatDate(detail.observed_at)}${currentObservation(detail) ? '' : ' | Stale or unavailable'}`;
     $('riskBadge').className = `risk-badge ${status}`;
     $('riskBadge').textContent = statusInfo(status).label;
     $('currentLevel').innerHTML = current == null ? '<span>—</span><small></small>' : `<span>${current.toFixed(levelDecimals(unit))}</span><small>${escapeHtml(unit)}</small>`;
-    const trend = finiteOrNull(detail.trend_1h);
+    const trend = currentObservation(detail) ? finiteOrNull(detail.trend_1h) : null;
     $('trendText').textContent = trend == null ? 'Recent movement unavailable' : `${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(levelDecimals(unit))} ${unit} in the last hour`;
     $('trendText').style.color = trend == null ? 'var(--muted)' : trend > .005 ? 'var(--yellow)' : trend < -.005 ? 'var(--green)' : 'var(--muted)';
     $('gaugeContext').textContent = detail.gauge_zero_m != null ? `Gauge zero: ${Number(detail.gauge_zero_m).toFixed(3)} m RL` : 'Gauge datum not published';
@@ -358,25 +373,37 @@
     renderStationTable();
   }
 
-  async function loadForecast(id, detail) {
-    $('forecastChart').innerHTML = '<div class="loading-message">Loading river outlook…</div>';
+  async function loadForecast(id, detail, version) {
     try {
-      renderForecast(await fetchJson(`/api/forecast/${encodeURIComponent(id)}`), detail);
+      const data = await fetchJson(`/api/forecast/${encodeURIComponent(id)}`);
+      if (version === selectionVersion) renderForecast(data, detail);
     } catch (error) {
+      if (version !== selectionVersion) return;
       $('forecastChart').innerHTML = '<div class="chart-placeholder">River outlook is temporarily unavailable.</div>';
       $('forecastMessage').textContent = error.message;
     }
   }
 
   async function selectStation(id) {
+    const version = ++selectionVersion;
     state.selectedId = String(id);
-    renderMap();
-    renderStationTable();
+    const station = state.dashboard?.stations.find(item => String(item.id) === state.selectedId);
+    renderDetail({ ...station, name: station?.name || `Station ${id}`, status: 'no-data', stale: true });
+    state.selectedDetail = null;
+    renderWeather({ unavailable: true }, station?.name || 'Selected station');
+    $('forecastSource').textContent = 'Loading';
+    $('forecastIssued').textContent = '';
+    $('forecastMessage').textContent = '';
+    $('forecastChart').innerHTML = '<div class="loading-message">Loading river outlook...</div>';
     try {
       const detail = await fetchJson(`/api/stations/${encodeURIComponent(id)}`);
+      if (version !== selectionVersion) return;
       renderDetail(detail);
-      await Promise.allSettled([loadWeather(detail.latitude, detail.longitude, detail.name), loadForecast(id, detail)]);
+      await Promise.allSettled([loadWeather(detail.latitude, detail.longitude, detail.name), loadForecast(id, detail, version)]);
     } catch (error) {
+      if (version !== selectionVersion) return;
+      $('forecastSource').textContent = 'Unavailable';
+      $('forecastChart').innerHTML = '<div class="chart-placeholder">Station details are unavailable.</div>';
       showToast('Station unavailable', error.message);
     }
   }
@@ -412,17 +439,21 @@
     $('weatherWind').textContent = current.wind_kmh != null ? `${Math.round(current.wind_kmh)} km/h` : '—';
     $('weatherPressure').textContent = current.pressure_hpa != null ? `${Math.round(current.pressure_hpa)} hPa` : '—';
     $('currentWeatherIcon').textContent = weatherSymbol(Number(current.weather_code));
-    $('weatherSourcePill').textContent = data.stale ? 'Open-Meteo · stale cache' : data.fallback ? 'Fixture weather' : 'Open-Meteo live';
-    $('weatherSourceSide').textContent = data.stale ? 'Open-Meteo cached response' : data.fallback ? 'Fixture weather' : 'Open-Meteo hourly forecast';
+    $('weatherSourcePill').textContent = data.unavailable ? 'Weather unavailable' : data.stale ? 'Open-Meteo cached weather' : data.fallback ? 'Fixture weather' : 'Open-Meteo';
+    $('weatherSourceSide').textContent = $('weatherSourcePill').textContent;
     $('hourlyForecast').innerHTML = (data.hourly || []).map((hour, index) => `<article class="hour-card ${index === 0 ? 'active' : ''}"><time>${formatTime(hour.time)}</time><div class="weather-symbol-static" aria-hidden="true">${weatherSymbol(Number(hour.weather_code))}</div><strong>${hour.temperature_c != null ? Math.round(hour.temperature_c) : '—'}°</strong><small>${hour.precipitation_mm != null ? Number(hour.precipitation_mm).toFixed(1) : '0.0'} mm</small><em>${hour.precipitation_probability ?? 0}% chance</em></article>`).join('') || '<div class="empty-message">No hourly weather forecast is available.</div>';
   }
 
   async function loadWeather(lat = 34.0837, lon = 74.7973, place = 'Srinagar') {
-    $('hourlyForecast').innerHTML = '<div class="loading-message">Loading hourly weather…</div>';
+    const selected = selectionVersion;
+    const weather = ++weatherVersion;
+    $('hourlyForecast').innerHTML = '<div class="loading-message">Loading hourly weather...</div>';
     try {
-      renderWeather(await fetchJson(`/api/weather?lat=${encodeURIComponent(lat || 34.0837)}&lon=${encodeURIComponent(lon || 74.7973)}`), place);
+      const data = await fetchJson(`/api/weather?lat=${encodeURIComponent(lat ?? 34.0837)}&lon=${encodeURIComponent(lon ?? 74.7973)}`);
+      if (selected === selectionVersion && weather === weatherVersion) renderWeather(data, place);
     } catch (error) {
-      renderWeather({ unavailable: true, current: {}, hourly: [] }, place);
+      if (selected !== selectionVersion || weather !== weatherVersion) return;
+      renderWeather({ unavailable: true }, place);
       showToast('Weather unavailable', error.message);
     }
   }
@@ -459,10 +490,18 @@
       renderSourceState();
       const preferred = state.dashboard.stations.find(station => String(station.id) === state.selectedId) || state.dashboard.stations.find(station => statusInfo(station.status).rank >= 1) || state.dashboard.stations[0];
       if (preferred) await selectStation(preferred.id);
-      state.refreshSeconds = 180;
     } catch (error) {
+      if (state.dashboard) {
+        state.dashboard = { ...state.dashboard, live: false, fallback: true };
+        renderMetrics();
+        renderMap();
+        renderStationTable();
+        renderAlerts();
+        renderSourceState();
+      }
       showToast('Dashboard unavailable', error.message);
     } finally {
+      state.refreshSeconds = 180;
       state.loading = false;
       $('refreshGlyph').style.animation = '';
     }
@@ -476,7 +515,7 @@
     $('resetFilters').addEventListener('click', () => { state.district = 'all'; state.status = 'all'; state.search = ''; $('districtFilter').value = 'all'; $('statusFilter').value = 'all'; $('mapSearch').value = ''; renderMap(); });
     $('stationSearch').addEventListener('input', event => { state.stationSearch = event.target.value; renderStationTable(); });
     $('refreshButton').addEventListener('click', () => loadDashboard(true));
-    $('refreshWeather').addEventListener('click', () => { const detail = state.selectedDetail || {}; loadWeather(detail.latitude, detail.longitude, detail.name); });
+    $('refreshWeather').addEventListener('click', () => { const detail = state.selectedDetail; if (detail) loadWeather(detail.latitude, detail.longitude, detail.name); });
     $('viewAllAlerts').addEventListener('click', () => { state.status = 'warning'; $('statusFilter').value = 'warning'; renderMap(); $('mapCard').scrollIntoView({ behavior: 'smooth' }); });
     $('followStation').addEventListener('click', () => showToast('Station followed', `${state.selectedDetail?.name || 'The station'} was added to this browser session's watchlist.`));
     $('themeButton').addEventListener('click', () => { const root = document.documentElement; root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; });
@@ -491,7 +530,7 @@
       $('headerTime').textContent = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date());
       state.refreshSeconds = Math.max(0, state.refreshSeconds - 1);
       $('refreshCountdown').textContent = `${String(Math.floor(state.refreshSeconds / 60)).padStart(2, '0')}:${String(state.refreshSeconds % 60).padStart(2, '0')}`;
-      if (state.refreshSeconds === 0) loadDashboard(true);
+      if (state.refreshSeconds === 0) loadDashboard();
     };
     tick();
     setInterval(tick, 1000);
