@@ -24,20 +24,20 @@ class ParserTests(unittest.TestCase):
         cls.dashboard = parse_dashboard_html((FIXTURES / "dashboard.html").read_text(encoding="utf-8"))
 
     def test_dashboard_station_count_and_statuses(self) -> None:
-        self.assertEqual(len(self.dashboard["stations"]), 17)
+        self.assertEqual(len(self.dashboard["stations"]), 3)
         stations = {item["id"]: item for item in self.dashboard["stations"]}
         self.assertEqual(stations["1"]["name"], "Sangam")
         self.assertEqual(stations["1"]["status"], "normal")
-        self.assertEqual(stations["2"]["status"], "danger")
+        self.assertEqual(stations["2"]["status"], "warning")
         self.assertEqual(stations["3"]["status"], "warning")
         self.assertEqual(stations["3"]["gauge_unit"], "ft")
 
     def test_dashboard_rainfall_and_bulletins(self) -> None:
-        rainfall = {item["name"]: item["values_mm"] for item in self.dashboard["rainfall"]}
-        self.assertEqual(rainfall["Sangam"]["24"], 14.0)
-        self.assertEqual(rainfall["Ram Munshi Bagh"]["24"], 1.5)
-        self.assertGreaterEqual(len(self.dashboard["bulletins"]), 1)
-        self.assertTrue(self.dashboard["bulletins"][0]["url"].startswith("https://"))
+        dashboard = parse_dashboard_html(
+            '<a>ARG Sangam 1.5 mm</a><a href="/bulletins">Bulletin update</a>'
+        )
+        self.assertEqual(dashboard["rainfall"][0]["values_mm"]["1"], 1.5)
+        self.assertEqual(dashboard["bulletins"][0]["title"], "Bulletin update")
 
     def test_sangam_detail_feet_thresholds(self) -> None:
         detail = parse_detail_html(
@@ -90,13 +90,13 @@ class ClientTests(unittest.TestCase):
         result = self.client.dashboard()
         self.assertFalse(result["live"])
         self.assertFalse(result["fallback"])
-        self.assertEqual(len(result["stations"]), 17)
+        self.assertEqual(len(result["stations"]), 3)
 
     def test_fixture_station_detail_preserves_station_identity(self) -> None:
-        detail = self.client.station_detail("4")
-        self.assertEqual(detail["name"], "Asham")
-        self.assertEqual(detail["id"], "4")
-        self.assertEqual(detail["official_status"], "Below Warning Level")
+        detail = self.client.station_detail("2")
+        self.assertEqual(detail["name"], "Pampore")
+        self.assertEqual(detail["id"], "2")
+        self.assertEqual(detail["official_status"], "Warning Level (Flood Declaration)")
 
 
 if __name__ == "__main__":

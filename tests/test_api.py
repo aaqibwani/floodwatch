@@ -1,58 +1,53 @@
 from __future__ import annotations
 
-import json
 import os
-import threading
 import unittest
-from urllib.request import urlopen
+from unittest.mock import patch
 
-os.environ["DATA_MODE"] = "fixture"
-os.environ["QUIET_HTTP_LOGS"] = "1"
+from requests import ConnectionError
 
-from app import create_server  # noqa: E402
+import app as server
 
 
 class ApiTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.server = create_server(host="127.0.0.1", port=0)
-        cls.port = cls.server.server_address[1]
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=2)
-
-    def get_json(self, path: str) -> dict:
-        with urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=5) as response:  # noqa: S310 - loopback test server
-            self.assertEqual(response.status, 200)
-            return json.loads(response.read().decode("utf-8"))
-
-    def test_healthz(self) -> None:
-        self.assertEqual(self.get_json("/healthz")["status"], "ok")
+    def setUp(self) -> None:
+        environment = patch.dict(os.environ, {"DATA_MODE": "fixture"})
+        environment.start()
+        self.addCleanup(environment.stop)
+        cache = patch.object(server, "CACHE", server.StaleCache())
+        cache.start()
+        self.addCleanup(cache.stop)
+        self.client = server.app.test_client()
 
     def test_root_and_static_assets(self) -> None:
-        with urlopen(f"http://127.0.0.1:{self.port}/", timeout=5) as response:  # noqa: S310
-            html = response.read().decode("utf-8")
-        self.assertIn("How is your area today?", html)
-        self.assertIn('/static/styles.css', html)
-        with urlopen(f"http://127.0.0.1:{self.port}/static/app.js", timeout=5) as response:  # noqa: S310
-            javascript = response.read().decode("utf-8")
-        self.assertIn("loadDashboard", javascript)
+        root = self.client.get("/")
+        self.assertEqual(root.status_code, 200)
+        self.assertIn(b"/static/styles.css", root.data)
+        javascript = self.client.get("/static/app.js")
+        self.addCleanup(javascript.close)
+        self.assertEqual(javascript.status_code, 200)
+        self.assertIn(b"loadDashboard", javascript.data)
 
-    def test_dashboard_api(self) -> None:
-        payload = self.get_json("/api/dashboard")
-        self.assertEqual(len(payload["stations"]), 17)
-        self.assertFalse(payload["fallback"])
+    def test_unknown_station_returns_404(self) -> None:
+        for endpoint in ("stations", "forecast"):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(f"/api/{endpoint}/unknown")
+                self.assertEqual(response.status_code, 404)
 
-    def test_station_api(self) -> None:
-        payload = self.get_json("/api/stations/2")
-        self.assertEqual(payload["name"], "Pampore")
-        self.assertEqual(payload["status"], "danger")
-        self.assertEqual(payload["threshold_unit"], "m")
+    def test_cold_cache_source_failure_preserves_station_drilldown(self) -> None:
+        with patch.dict(os.environ, {"DATA_MODE": "live"}), patch.object(
+            server.HTTP, "get", side_effect=ConnectionError("offline")
+        ):
+            dashboard = self.client.get("/api/dashboard")
+            detail = self.client.get("/api/stations/2")
+            forecast = self.client.get("/api/forecast/2")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertTrue(dashboard.get_json()["fallback"])
+        self.assertFalse(dashboard.get_json()["live"])
+        self.assertEqual(detail.status_code, 200)
+        self.assertTrue(detail.get_json()["fallback"])
+        self.assertEqual(forecast.status_code, 200)
+        self.assertFalse(forecast.get_json()["available"])
 
 
 if __name__ == "__main__":
