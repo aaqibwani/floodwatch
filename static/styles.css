@@ -23,7 +23,7 @@
   --radius: 13px;
   color: var(--text);
   background: var(--bg);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Segoe UI", sans-serif;
 }
 html[data-theme="light"] {
   --bg: #edf3f9;
@@ -41,6 +41,21 @@ html[data-theme="light"] {
 html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(circle at 78% -12%, rgba(44, 101, 171, .15), transparent 30%), var(--bg); color: var(--text); }
 button, input, select { font: inherit; }
+
+.fw-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: -.12em; width: 1em; height: 1em; color: inherit; flex: none; }
+.icon-button .fw-icon, .map-controls .fw-icon { font-size: 16px; }
+.source-banner .fw-icon, .advisory-icon .fw-icon { vertical-align: -.12em; }
+.current-reading strong, .metric-card strong, .time-chip, .top-icon i { font-variant-numeric: tabular-nums; }
+.live-chip[data-state="offline"] .live-dot,
+.live-chip[data-state="checking"] .live-dot { background: var(--muted); box-shadow: none; }
+.live-chip[data-state="partial"] .live-dot { background: var(--yellow); box-shadow: none; }
+.system-ok[data-state="offline"], .system-ok[data-state="checking"] { color: var(--muted); }
+.system-ok[data-state="offline"] i, .system-ok[data-state="checking"] i { background: var(--muted); box-shadow: none; }
+.system-ok[data-state="partial"] { color: var(--yellow); }
+.system-ok[data-state="partial"] i { background: var(--yellow); box-shadow: none; }
+.system-ok:not([data-state="live"]) + .system-spark { opacity: .25; }
+.system-ok:not([data-state="live"]) + .system-spark path { stroke: var(--muted); }
+.current-reading[data-state="historical"] strong, .current-reading[data-state="unavailable"] strong { color: var(--muted); }
 button { color: inherit; cursor: pointer; }
 a { color: inherit; }
 .hidden { display: none !important; }

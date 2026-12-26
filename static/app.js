@@ -22,6 +22,8 @@
     loading: false
   };
 
+  const svgIcon = name => `<svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#${name}"></use></svg>`;
+
   const safeNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const finiteOrNull = value => value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -54,9 +56,10 @@
   let weatherVersion = 0;
 
   function currentObservation(station) {
-    const age = ageMinutes(station.observed_at);
+    if (!station || station.stale || station.fallback || !station.observed_at) return false;
+    const elapsed = (Date.now() - Date.parse(station.observed_at)) / 1000;
     const maxAge = state.dashboard?.data_quality?.max_observation_age_seconds ?? 10800;
-    return !station.stale && !station.fallback && age != null && age * 60 <= maxAge;
+    return Number.isFinite(elapsed) && elapsed >= -300 && elapsed <= maxAge;
   }
 
   function currentStatus(station) {
@@ -124,13 +127,16 @@
       acc[status] = (acc[status] || 0) + 1;
       return acc;
     }, {});
+    const verified = stations.length - (counts['no-data'] || 0);
+    const share = count => verified ? `${Math.round((count / verified) * 100)}% of verified stations` : 'No verified current readings';
+    const severe = (counts.danger || 0) + (counts.extreme || 0);
     const cards = [
-      { cls: '', icon: '⌁', label: 'Total Stations', value: stations.length, note: 'Across the monitored network' },
-      { cls: 'normal', icon: '≈', label: 'Normal', value: counts.normal || 0, note: `${stations.length ? Math.round(((counts.normal || 0) / stations.length) * 100) : 0}% of stations` },
-      { cls: 'warning', icon: '≈', label: 'Be Careful', value: counts.warning || 0, note: `${stations.length ? Math.round(((counts.warning || 0) / stations.length) * 100) : 0}% of stations` },
-      { cls: 'danger', icon: '≈', label: 'High / Very High Risk', value: (counts.danger || 0) + (counts.extreme || 0), note: (counts.danger || counts.extreme) ? 'Follow official advice' : 'No current high-risk reports' }
+      { cls: '', icon: 'gauge', label: 'Total Stations', value: stations.length, note: 'Across the monitored network' },
+      { cls: 'normal', icon: 'check', label: 'Normal', value: verified ? counts.normal || 0 : '—', note: share(counts.normal || 0) },
+      { cls: 'warning', icon: 'warning', label: 'Be Careful', value: verified ? counts.warning || 0 : '—', note: share(counts.warning || 0) },
+      { cls: 'danger', icon: 'warning', label: 'High / Very High Risk', value: verified ? severe : '—', note: severe ? 'Follow official advice' : verified ? 'None among verified stations' : 'No verified current readings' }
     ];
-    $('metricGrid').innerHTML = cards.map(card => `<article class="metric-card ${card.cls}"><div class="metric-icon">${card.icon}</div><div><span>${card.label}</span><strong>${card.value}</strong><small>${card.note}</small></div></article>`).join('');
+    $('metricGrid').innerHTML = cards.map(card => `<article class="metric-card ${card.cls}"><div class="metric-icon">${svgIcon(card.icon)}</div><div><span>${card.label}</span><strong>${card.value}</strong><small>${card.note}</small></div></article>`).join('');
   }
 
   function populateDistricts() {
@@ -191,15 +197,26 @@
 
   function renderSourceState() {
     const data = state.dashboard;
-    const unknown = (data.stations || []).filter(station => currentStatus(station) === 'no-data').length;
+    const stations = data.stations || [];
+    const currentCount = data.fallback ? 0 : stations.filter(station =>
+      currentObservation(station) && (finiteOrNull(station.gauge_value) != null || finiteOrNull(station.reduced_level_m) != null)
+    ).length;
+    const unknown = stations.filter(station => currentStatus(station) === 'no-data').length;
+    const feedState = !currentCount ? 'offline' : currentCount < stations.length ? 'partial' : 'live';
+    $('riverFeedBadge').dataset.state = feedState;
+    $('sidebarRiverFeed').dataset.state = feedState;
+    $('riverFeedLabel').textContent = feedState === 'live' ? 'Live' : feedState === 'partial' ? 'Partial feed' : data.source_updated_at ? 'Historical' : 'Unavailable';
     $('sidebarUpdated').textContent = formatDate(data.source_updated_at);
     $('sidebarSource').textContent = data.source_name || 'J&K Flood Early Warning System';
-    $('systemStatusText').textContent = data.live ? 'River readings received' : 'Current river readings unavailable';
-    $('headerFreshness').textContent = data.fallback ? 'Fallback snapshot' : 'Latest river reading: ' + formatAge(data.source_updated_at);
-    $('sourceBanner').classList.toggle('hidden', !data.fallback && data.live && unknown === 0);
-    $('sourceBanner').textContent = data.fallback
-      ? 'Live river readings are unavailable. Showing historical observations.'
-      : !data.live ? 'The upstream source has no current river readings.'
+    $('systemStatusText').textContent = currentCount
+      ? currentCount + ' of ' + stations.length + ' stations reporting current readings'
+      : 'Current river readings unavailable';
+    $('headerFreshness').textContent = data.source_updated_at
+      ? (currentCount ? 'Latest observation: ' : 'Last recorded: ') + formatAge(data.source_updated_at)
+      : 'No observation timestamp';
+    $('sourceBanner').classList.toggle('hidden', currentCount > 0 && unknown === 0);
+    $('sourceBanner').textContent = !currentCount
+      ? (data.source_updated_at ? 'Live river readings are unavailable. Showing historical observations.' : 'No verified river readings are available.')
       : unknown + ' stations have stale, missing, or unverified readings.';
   }
 
@@ -339,20 +356,24 @@
 
   function renderDetail(detail) {
     state.selectedDetail = detail;
-    const status = currentObservation(detail) ? cleanStatus(detail.status) : 'no-data';
     const unit = detail.current_unit || detail.threshold_unit || '';
     const current = finiteOrNull(detail.current_value);
+    const verifiedReading = current != null && detail.live === true && currentObservation(detail);
+    const status = verifiedReading ? cleanStatus(detail.status) : 'no-data';
+    $('riverReadingLabel').textContent = verifiedReading ? 'Current Water Level' : current != null ? 'Last Recorded Water Level' : 'Water Level Unavailable';
+    $('riverReadingLabel').parentElement.dataset.state = verifiedReading ? 'current' : current != null ? 'historical' : 'unavailable';
     $('stationName').textContent = `${detail.name} (${detail.river || 'River'})`;
-    $('stationUpdated').textContent = `Observed: ${formatDate(detail.observed_at)}${currentObservation(detail) ? '' : ' | Stale or unavailable'}`;
+    $('stationUpdated').textContent = detail.observed_at ? `Observed: ${formatDate(detail.observed_at)}${verifiedReading ? '' : ' | Historical'}` : 'Observation time unavailable';
     $('riskBadge').className = `risk-badge ${status}`;
     $('riskBadge').textContent = statusInfo(status).label;
     $('currentLevel').innerHTML = current == null ? '<span>—</span><small></small>' : `<span>${current.toFixed(levelDecimals(unit))}</span><small>${escapeHtml(unit)}</small>`;
-    const trend = currentObservation(detail) ? finiteOrNull(detail.trend_1h) : null;
-    $('trendText').textContent = trend == null ? 'Recent movement unavailable' : `${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend).toFixed(levelDecimals(unit))} ${unit} in the last hour`;
+    const trend = verifiedReading ? finiteOrNull(detail.trend_1h) : null;
+    const directionIcon = trend == null ? 'minus' : trend > .005 ? 'up' : trend < -.005 ? 'fall' : 'minus';
+    $('trendText').innerHTML = trend == null ? 'Recent movement unavailable' : `${svgIcon(directionIcon)} ${Math.abs(trend).toFixed(levelDecimals(unit))} ${escapeHtml(unit)} in the last hour`;
     $('trendText').style.color = trend == null ? 'var(--muted)' : trend > .005 ? 'var(--yellow)' : trend < -.005 ? 'var(--green)' : 'var(--muted)';
     $('gaugeContext').textContent = detail.gauge_zero_m != null ? `Gauge zero: ${Number(detail.gauge_zero_m).toFixed(3)} m RL` : 'Gauge datum not published';
     $('advisoryText').textContent = statusAdvisory(status);
-    $('movementPill').textContent = trend == null ? 'Unknown' : trend > .005 ? '↑ Rising' : trend < -.005 ? '↓ Falling' : '→ Stable';
+    $('movementPill').innerHTML = trend == null ? 'Unknown' : `${svgIcon(directionIcon)} ${trend > .005 ? 'Rising' : trend < -.005 ? 'Falling' : 'Stable'}`;
     $('movementPill').style.color = trend == null ? 'var(--muted)' : trend > .005 ? 'var(--yellow)' : 'var(--green)';
     $('detailDistrict').textContent = detail.district || '—';
     $('detailLongitude').textContent = detail.longitude != null ? `${Number(detail.longitude).toFixed(4)}° E` : '—';
@@ -364,9 +385,9 @@
     $('historyList').innerHTML = (detail.history || []).slice().reverse().map((item, index, list) => {
       const previous = list[index + 1];
       const delta = previous ? Number(item.value) - Number(previous.value) : null;
-      return `<div class="history-row"><span>${formatDate(item.observed_at)}</span><b>${Number(item.value).toFixed(levelDecimals(item.unit || unit))} ${escapeHtml(item.unit || unit)}</b><i class="${delta == null ? '' : delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta == null ? '—' : delta > 0 ? '↗' : delta < 0 ? '↘' : '→'}</i></div>`;
+      return `<div class="history-row"><span>${formatDate(item.observed_at)}</span><b>${Number(item.value).toFixed(levelDecimals(item.unit || unit))} ${escapeHtml(item.unit || unit)}</b><i class="${delta == null ? '' : delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${svgIcon(delta == null || delta === 0 ? 'minus' : delta > 0 ? 'up' : 'fall')}</i></div>`;
     }).join('') || '<div class="empty-message">No observation history is available.</div>';
-    $('sourceInfo').innerHTML = `<p><b>Official status:</b> ${escapeHtml(detail.official_status || '—')}</p><p><b>Observation source:</b> ${detail.live ? 'Live station detail page' : 'Fallback snapshot'}</p><p><b>Observation unit:</b> ${escapeHtml(unit || '—')}</p><p><b>Thresholds:</b> ${detail.thresholds_verified === false ? 'Not verified for this station' : 'Station-specific and compatible with the displayed observation'}</p><p>Never compare values across stations unless their units and gauge datums are known to be compatible.</p>`;
+    $('sourceInfo').innerHTML = `<p><b>Official status:</b> ${escapeHtml(detail.official_status || '—')}</p><p><b>Observation source:</b> ${detail.observation_source === 'river-watch' ? 'Official River Watch listing' : verifiedReading ? 'Live station detail page' : 'Historical observation'}</p><p><b>Observation unit:</b> ${escapeHtml(unit || '—')}</p><p><b>Thresholds:</b> ${detail.thresholds_verified === false ? 'Not verified for this station' : 'Station-specific and compatible with the displayed observation'}</p><p>Never compare values across stations unless their units and gauge datums are known to be compatible.</p>`;
     renderRiverbed(detail);
     renderTrendChart(detail);
     renderMap();
@@ -421,27 +442,28 @@
   }
 
   function weatherSymbol(code) {
-    if (code === 0) return '☀';
-    if ([1,2].includes(code)) return '⛅';
-    if ([3,45,48].includes(code)) return '☁';
-    if ([95,96,99].includes(code)) return '⛈';
-    if ([71,73,75,77,85,86].includes(code)) return '❄';
-    return '🌧';
+    if (code == null || !Number.isFinite(code)) return svgIcon('cloud');
+    if (code === 0) return svgIcon('sun');
+    if ([1, 2].includes(code)) return svgIcon('cloudsun');
+    if ([3, 45, 48].includes(code)) return svgIcon('cloud');
+    if ([95, 96, 99].includes(code)) return svgIcon('bolt');
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return svgIcon('snow');
+    return svgIcon('rain');
   }
 
   function renderWeather(data, place) {
     const current = data.current || {};
     $('weatherTemp').textContent = current.temperature_c != null ? `${Math.round(current.temperature_c)}°C` : '—';
-    $('weatherCondition').textContent = data.unavailable ? 'Weather unavailable' : weatherDescription(Number(current.weather_code));
+    $('weatherCondition').textContent = data.unavailable || current.weather_code == null ? 'Weather unavailable' : weatherDescription(Number(current.weather_code));
     $('weatherPlace').textContent = place || 'Selected station';
     $('weatherRain').textContent = current.precipitation_mm != null ? `${Number(current.precipitation_mm).toFixed(1)} mm` : '—';
     $('weatherHumidity').textContent = current.humidity != null ? `${Math.round(current.humidity)}%` : '—';
     $('weatherWind').textContent = current.wind_kmh != null ? `${Math.round(current.wind_kmh)} km/h` : '—';
     $('weatherPressure').textContent = current.pressure_hpa != null ? `${Math.round(current.pressure_hpa)} hPa` : '—';
-    $('currentWeatherIcon').textContent = weatherSymbol(Number(current.weather_code));
+    $('currentWeatherIcon').innerHTML = weatherSymbol(finiteOrNull(current.weather_code));
     $('weatherSourcePill').textContent = data.unavailable ? 'Weather unavailable' : data.stale ? 'Open-Meteo cached weather' : data.fallback ? 'Fixture weather' : 'Open-Meteo';
     $('weatherSourceSide').textContent = $('weatherSourcePill').textContent;
-    $('hourlyForecast').innerHTML = (data.hourly || []).map((hour, index) => `<article class="hour-card ${index === 0 ? 'active' : ''}"><time>${formatTime(hour.time)}</time><div class="weather-symbol-static" aria-hidden="true">${weatherSymbol(Number(hour.weather_code))}</div><strong>${hour.temperature_c != null ? Math.round(hour.temperature_c) : '—'}°</strong><small>${hour.precipitation_mm != null ? Number(hour.precipitation_mm).toFixed(1) : '0.0'} mm</small><em>${hour.precipitation_probability ?? 0}% chance</em></article>`).join('') || '<div class="empty-message">No hourly weather forecast is available.</div>';
+    $('hourlyForecast').innerHTML = (data.hourly || []).map((hour, index) => `<article class="hour-card ${index === 0 ? 'active' : ''}"><time>${formatTime(hour.time)}</time><div class="weather-symbol-static" aria-hidden="true">${weatherSymbol(finiteOrNull(hour.weather_code))}</div><strong>${hour.temperature_c != null ? Math.round(hour.temperature_c) : '—'}°</strong><small>${hour.precipitation_mm != null ? Number(hour.precipitation_mm).toFixed(1) : '0.0'} mm</small><em>${hour.precipitation_probability ?? 0}% chance</em></article>`).join('') || '<div class="empty-message">No hourly weather forecast is available.</div>';
   }
 
   async function loadWeather(lat = 34.0837, lon = 74.7973, place = 'Srinagar') {
@@ -468,7 +490,7 @@
       $('releaseContent').innerHTML = `<div class="release-summary"><strong>Release data unavailable</strong><small>${escapeHtml(data.error || 'The configured source returned no current records.')}</small></div>`;
       return;
     }
-    $('releaseContent').innerHTML = data.items.slice(0, 4).map(item => `<a class="release-row" href="${escapeHtml(item.source_url || '#')}" target="_blank" rel="noopener"><span class="release-icon">♒</span><div><b>${escapeHtml(item.name)}</b><small>${formatDate(item.observed_at)}</small></div><strong>${escapeHtml(item.release)} ${escapeHtml(item.unit)}</strong></a>`).join('');
+    $('releaseContent').innerHTML = data.items.slice(0, 4).map(item => `<a class="release-row" href="${escapeHtml(item.source_url || '#')}" target="_blank" rel="noopener"><span class="release-icon">${svgIcon('dam')}</span><div><b>${escapeHtml(item.name)}</b><small>${formatDate(item.observed_at)}</small></div><strong>${escapeHtml(item.release)} ${escapeHtml(item.unit)}</strong></a>`).join('');
   }
 
   async function loadReleases() {

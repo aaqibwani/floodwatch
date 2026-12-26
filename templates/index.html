@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#07111f">
   <meta name="robots" content="index,follow">
   <title>FloodWatch | Dashboard</title>
-  <link rel="stylesheet" href="/static/styles.css?v={{ app_version }}">
+  <link rel="stylesheet" href="/static/styles.css?v={{ app_version }}.ui1">
 </head>
 <body>
   <a class="skip-link" href="#overview">Skip to dashboard</a>
@@ -21,25 +21,25 @@
       </div>
 
       <nav class="primary-nav" aria-label="Primary navigation">
-        <button class="nav-item active" data-scroll="overview"><span>⌂</span><b>Overview</b></button>
-        <button class="nav-item" data-scroll="mapCard"><span>◇</span><b>Live Map</b></button>
-        <button class="nav-item" data-scroll="stationList"><span>≋</span><b>Stations</b></button>
-        <button class="nav-item" data-scroll="latestAlerts"><span>△</span><b>Alerts</b><i id="navAlertCount" class="nav-count hidden">0</i></button>
-        <button class="nav-item" data-scroll="weatherCard"><span>☁</span><b>Rainfall &amp; Weather</b></button>
-        <button class="nav-item" data-scroll="releaseCard"><span>♒</span><b>Releases</b></button>
-        <button class="nav-item" data-scroll="safetyCard"><span>◇</span><b>Safety &amp; Tips</b></button>
-        <button class="nav-item" data-scroll="helpCard"><span>⌂</span><b>Shelters</b></button>
-        <button class="nav-item" data-scroll="helpCard"><span>◉</span><b>Contacts</b></button>
+        <button class="nav-item active" data-scroll="overview"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#home"></use></svg></span><b>Overview</b></button>
+        <button class="nav-item" data-scroll="mapCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#map"></use></svg></span><b>Live Map</b></button>
+        <button class="nav-item" data-scroll="stationList"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#waves"></use></svg></span><b>Stations</b></button>
+        <button class="nav-item" data-scroll="latestAlerts"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#warning"></use></svg></span><b>Alerts</b><i id="navAlertCount" class="nav-count hidden">0</i></button>
+        <button class="nav-item" data-scroll="weatherCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#rain"></use></svg></span><b>Rainfall &amp; Weather</b></button>
+        <button class="nav-item" data-scroll="releaseCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#dam"></use></svg></span><b>Releases</b></button>
+        <button class="nav-item" data-scroll="safetyCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#shield"></use></svg></span><b>Safety &amp; Tips</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#shelter"></use></svg></span><b>Shelters</b></button>
+        <button class="nav-item" data-scroll="helpCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#phone"></use></svg></span><b>Contacts</b></button>
       </nav>
 
       <div class="sidebar-spacer"></div>
       <section class="system-card">
-        <div class="system-card-title"><b>System Status</b><span>⌄</span></div>
-        <div class="system-ok"><i></i><span id="systemStatusText">Connecting to live sources</span></div>
+        <div class="system-card-title"><b>System Status</b><span aria-hidden="true"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#info"></use></svg></span></div>
+        <div class="system-ok" id="sidebarRiverFeed" data-state="checking"><i></i><span id="systemStatusText">Connecting to live sources</span></div>
         <svg class="system-spark" viewBox="0 0 180 42" aria-hidden="true"><path d="M0 31 L12 29 L23 32 L34 21 L45 30 L57 25 L68 31 L79 18 L90 26 L102 12 L113 29 L124 20 L136 23 L147 15 L158 25 L169 18 L180 22" fill="none" stroke="#24d47d" stroke-width="2"/></svg>
       </section>
       <div class="sidebar-meta">
-        <span>Last Updated</span><strong id="sidebarUpdated">Waiting for data</strong>
+        <span>Last River Observation</span><strong id="sidebarUpdated">Waiting for data</strong>
         <span>River Data Source</span><strong id="sidebarSource">J&amp;K Flood Early Warning System</strong>
         <span>Weather Source</span><strong id="weatherSourceSide">Open-Meteo</strong>
       </div>
@@ -47,14 +47,14 @@
 
     <main class="main-area">
       <header class="topbar">
-        <button class="icon-button menu-button" id="menuButton" aria-label="Open navigation">☰</button>
+        <button class="icon-button menu-button" id="menuButton" aria-label="Open navigation"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#menu"></use></svg></button>
         <div class="page-heading"><h1>Dashboard</h1><p>Real-time river levels, rainfall and flood situation across J&amp;K</p></div>
         <div class="topbar-tools">
           <label class="region-select"><span class="sr-only">Region</span><select aria-label="Selected region"><option>Jammu &amp; Kashmir</option></select></label>
-          <div class="live-chip"><span class="live-dot"></span><div><b>Live</b><small>Monitoring feed</small></div></div>
-          <div class="time-chip"><span>◷</span><div><b id="headerTime">--:--</b><small id="headerFreshness">Updating</small></div></div>
-          <button class="top-icon" id="refreshButton" title="Refresh data" aria-label="Refresh data"><span id="refreshGlyph">↻</span><i id="refreshCountdown">03:00</i></button>
-          <button class="top-icon" id="themeButton" title="Toggle display theme" aria-label="Toggle display theme"><span>☼</span></button>
+          <div class="live-chip" id="riverFeedBadge" data-state="checking"><span class="live-dot" aria-hidden="true"></span><div><b id="riverFeedLabel">Checking</b><small>Monitoring feed</small></div></div>
+          <div class="time-chip"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#clock"></use></svg></span><div><b id="headerTime">--:--</b><small id="headerFreshness">Updating</small></div></div>
+          <button class="top-icon" id="refreshButton" title="Refresh data" aria-label="Refresh data"><span id="refreshGlyph"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#refresh"></use></svg></span><i id="refreshCountdown">03:00</i></button>
+          <button class="top-icon" id="themeButton" title="Toggle display theme" aria-label="Toggle display theme"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#sun"></use></svg></span></button>
         </div>
       </header>
 
@@ -69,7 +69,7 @@
           <section class="panel map-panel" id="mapCard">
             <div class="map-tabs">
               <div class="segmented-control" role="tablist" aria-label="Map display"><button class="active">River Map</button><button id="districtViewButton">District View</button></div>
-              <button class="filter-button" id="filterToggle"><span>≡</span> Filters</button>
+              <button class="filter-button" id="filterToggle"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#filter"></use></svg></span> Filters</button>
             </div>
             <div class="filter-drawer hidden" id="filterDrawer">
               <label>District<select id="districtFilter"><option value="all">All districts</option></select></label>
@@ -87,10 +87,10 @@
                 <g class="river-network" fill="none" filter="url(#softGlow)"><path d="M116 127 C230 148 298 190 365 228 C424 261 480 257 540 290 C615 331 676 331 802 415"/><path d="M270 105 C310 149 338 182 365 228"/><path d="M404 84 C400 145 393 190 365 228"/><path d="M548 116 C518 190 511 238 540 290"/><path d="M690 155 C622 218 596 250 540 290"/><path d="M250 338 C342 322 430 312 540 290"/><path d="M553 290 C596 376 640 408 680 486"/><path d="M365 228 C328 274 305 316 250 338"/></g>
                 <g class="map-place-labels"><text x="86" y="96">Kupwara</text><text x="162" y="174">Baramulla</text><text x="316" y="122">Bandipora</text><text x="463" y="173">Ganderbal</text><text x="390" y="242">Srinagar</text><text x="370" y="294">Pulwama</text><text x="518" y="347">Anantnag</text><text x="610" y="410">Kulgam</text><text x="722" y="446">Kishtwar</text><text x="158" y="400">Rajouri</text></g>
               </svg>
-              <div class="map-controls" aria-hidden="true"><button>+</button><button>−</button><button>◎</button></div>
+              <div class="map-controls" aria-hidden="true"><button><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#plus"></use></svg></button><button><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#minus"></use></svg></button><button><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#target"></use></svg></button></div>
               <div class="map-legend"><b>Legend</b><span><i class="dot normal"></i>Normal</span><span><i class="dot warning"></i>Be careful</span><span><i class="dot danger"></i>High risk</span><span><i class="dot extreme"></i>Very high risk</span><span><i class="dot no-data"></i>No data</span></div>
               <div class="station-marker-layer" id="stationMarkerLayer"></div>
-              <button class="view-all-button" data-scroll="stationList">View All Stations <span>›</span></button>
+              <button class="view-all-button" data-scroll="stationList">View All Stations <span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#chevron"></use></svg></span></button>
             </div>
           </section>
 
@@ -98,7 +98,7 @@
             <article class="panel weather-card" id="weatherCard">
               <div class="insight-heading"><span>Rainfall &amp; Weather Forecast</span><div class="source-pill" id="weatherSourcePill">Open-Meteo</div></div>
               <div class="weather-overview">
-                <div class="current-weather"><div class="weather-icon-static" id="currentWeatherIcon" aria-hidden="true">☁</div><div><strong id="weatherTemp">—</strong><b id="weatherCondition">Loading forecast</b><small id="weatherPlace">Selected station</small></div></div>
+                <div class="current-weather"><div class="weather-icon-static" id="currentWeatherIcon" aria-hidden="true"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#cloud"></use></svg></div><div><strong id="weatherTemp">???</strong><b id="weatherCondition">Loading forecast</b><small id="weatherPlace">Selected station</small></div></div>
                 <div class="weather-kpis"><div><strong id="weatherRain">—</strong><span>Precipitation</span></div><div><strong id="weatherHumidity">—</strong><span>Humidity</span></div><div><strong id="weatherWind">—</strong><span>Wind</span></div><div><strong id="weatherPressure">—</strong><span>Pressure</span></div></div>
               </div>
               <div class="hourly-header"><b>Hourly forecast</b><span>Temperature, rain amount and probability</span></div>
@@ -114,31 +114,31 @@
 
             <article class="panel insight-card" id="helpCard">
               <div class="insight-heading"><span>Helpful Links</span></div>
-              <button class="help-link green" data-scroll="stationList"><span>⌂</span>Find Nearby Stations</button><a class="help-link blue" href="tel:112"><span>☎</span>Emergency 112</a><a class="help-link purple" href="https://kashmirfloodwatch.com/" target="_blank" rel="noopener"><span>▤</span>Official Flood Portal</a><button class="help-link dark" data-scroll="safetyCard"><span>◎</span>Safety Guidance</button>
+              <button class="help-link green" data-scroll="stationList"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#pin"></use></svg></span>Find Nearby Stations</button><a class="help-link blue" href="tel:112"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#phone"></use></svg></span>Emergency 112</a><a class="help-link purple" href="https://kashmirfloodwatch.com/" target="_blank" rel="noopener"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#external"></use></svg></span>Official Flood Portal</a><button class="help-link dark" data-scroll="safetyCard"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#shield"></use></svg></span>Safety Guidance</button>
               <div class="emergency-strip">In case of emergency, call <strong>112</strong></div>
             </article>
           </section>
 
           <section class="panel stations-panel" id="stationList">
-            <div class="panel-heading-row"><div><h2>River Stations</h2><p>Live observations sorted by current risk.</p></div><label class="station-search"><span>⌕</span><input id="stationSearch" type="search" placeholder="Search station, district or river"></label></div>
+            <div class="panel-heading-row"><div><h2>River Stations</h2><p>Live observations sorted by current risk.</p></div><label class="station-search"><span><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#search"></use></svg></span><input id="stationSearch" type="search" placeholder="Search station, district or river"></label></div>
             <div class="station-table-wrap"><table><thead><tr><th>Station</th><th>District</th><th>River</th><th>Level</th><th>Condition</th><th>Observed</th></tr></thead><tbody id="stationTableBody"><tr><td colspan="6">Loading stations…</td></tr></tbody></table></div>
           </section>
         </div>
 
         <aside class="station-column">
           <section class="panel latest-alerts-panel" id="latestAlerts">
-            <div class="alerts-header"><div><h2>Latest Alerts</h2><p>Most recent threshold events and monitoring changes.</p></div><button id="viewAllAlerts">View all alerts ›</button></div>
+            <div class="alerts-header"><div><h2>Latest Alerts</h2><p>Most recent threshold events and monitoring changes.</p></div><button id="viewAllAlerts">View all alerts <svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#chevron"></use></svg></button></div>
             <div class="alert-list" id="alertList"><div class="empty-message">Loading river conditions…</div></div>
           </section>
 
           <section class="panel station-detail-panel" id="stationPanel">
-            <div class="station-header"><div><h2 id="stationName">Select a river station</h2><p id="stationUpdated">Waiting for live data</p></div><div class="station-header-actions"><span class="risk-badge no-data" id="riskBadge">No data</span><button class="icon-button" id="followStation" title="Follow station">☆</button><button class="icon-button" title="More options">•••</button></div></div>
+            <div class="station-header"><div><h2 id="stationName">Select a river station</h2><p id="stationUpdated">Waiting for live data</p></div><div class="station-header-actions"><span class="risk-badge no-data" id="riskBadge">No data</span><button class="icon-button" id="followStation" title="Follow station"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#star"></use></svg></button><button class="icon-button" title="More options"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#more"></use></svg></button></div></div>
             <div class="station-content">
               <div class="level-river-grid">
-                <div class="current-reading"><span>Current Water Level</span><strong id="currentLevel"><span>—</span><small></small></strong><b id="trendText">Waiting for readings</b><small id="gaugeContext">Official gauge value</small></div>
-                <div class="riverbed-visual" id="riverbedVisual" aria-label="River cross-section with current water and thresholds">
+                <div class="current-reading"><span id="riverReadingLabel">Water Level</span><strong id="currentLevel"><span>—</span><small></small></strong><b id="trendText">Waiting for readings</b><small id="gaugeContext">Official gauge value</small></div>
+                <div class="riverbed-visual" id="riverbedVisual" aria-label="River cross-section with the displayed reading and thresholds">
                   <svg class="riverbed-svg" viewBox="0 0 700 330" role="img" aria-labelledby="riverbedTitle riverbedDescription">
-                    <title id="riverbedTitle">River cross-section</title><desc id="riverbedDescription">Animated water level inside a river basin. Warning, danger and highest flood labels are on the left; the current reading is on the right.</desc>
+                    <title id="riverbedTitle">River cross-section</title><desc id="riverbedDescription">Animated water level inside a river basin. Warning, danger and highest flood labels are on the left; the displayed reading is on the right.</desc>
                     <defs>
                       <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a47d"/><stop offset="1" stop-color="#725038"/></linearGradient>
                       <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#67dcff"/><stop offset=".45" stop-color="#1c8de8"/><stop offset="1" stop-color="#084997"/></linearGradient>
@@ -157,17 +157,17 @@
                   <div class="threshold-warning hidden" id="thresholdWarning">Verified thresholds are unavailable for this station.</div>
                 </div>
               </div>
-              <div class="advisory-card" id="advisoryCard"><span class="advisory-icon">!</span><div><b>Advisory</b><p id="advisoryText">Select a station to see safety guidance.</p></div></div>
+              <div class="advisory-card" id="advisoryCard"><span class="advisory-icon"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#warning"></use></svg></span><div><b>Advisory</b><p id="advisoryText">Select a station to see safety guidance.</p></div></div>
               <div class="detail-tabs"><button class="active" data-tab="trend">Trend</button><button data-tab="forecast">Outlook</button><button data-tab="history">History</button><button data-tab="info">Info</button></div>
               <div class="tab-panel active" data-panel="trend"><div class="chart-heading"><div><b>Water Level Trend</b><span>Recent observations</span></div><span class="movement-pill" id="movementPill">—</span></div><div class="trend-chart" id="trendChart"><div class="chart-placeholder">Select a station to load its recent trend.</div></div></div>
               <div class="tab-panel" data-panel="forecast"><div class="forecast-heading"><div><b>Short-term River Outlook</b><span id="forecastIssued">Waiting for selected station</span></div><span class="source-pill" id="forecastSource">—</span></div><div class="forecast-chart" id="forecastChart"><div class="chart-placeholder">Select a station to load its outlook.</div></div><div class="forecast-message" id="forecastMessage"></div></div>
               <div class="tab-panel" data-panel="history"><div class="history-list" id="historyList"></div></div>
               <div class="tab-panel" data-panel="info"><div class="source-info" id="sourceInfo"></div></div>
-              <div class="station-details"><div class="detail-title"><b>Station Details</b><a id="officialSourceLink" href="#" target="_blank" rel="noopener">Official source ↗</a></div><dl><div><dt>District</dt><dd id="detailDistrict">—</dd></div><div><dt>Longitude</dt><dd id="detailLongitude">—</dd></div><div><dt>River</dt><dd id="detailRiver">—</dd></div><div><dt>Latitude</dt><dd id="detailLatitude">—</dd></div><div><dt>Gauge zero</dt><dd id="detailGaugeZero">—</dd></div><div><dt>Official status</dt><dd id="detailOfficialStatus">—</dd></div></dl></div>
+              <div class="station-details"><div class="detail-title"><b>Station Details</b><a id="officialSourceLink" href="#" target="_blank" rel="noopener">Official source <svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#external"></use></svg></a></div><dl><div><dt>District</dt><dd id="detailDistrict">???</dd></div><div><dt>Longitude</dt><dd id="detailLongitude">???</dd></div><div><dt>River</dt><dd id="detailRiver">???</dd></div><div><dt>Latitude</dt><dd id="detailLatitude">???</dd></div><div><dt>Gauge zero</dt><dd id="detailGaugeZero">???</dd></div><div><dt>Official status</dt><dd id="detailOfficialStatus">???</dd></div></dl></div>
             </div>
           </section>
 
-          <section class="panel important-panel" id="safetyCard"><h3>Important Information</h3><div class="important-grid"><article><span class="blue">♒</span><p>Stay away from riverbanks and low-lying areas</p></article><article><span class="yellow">!</span><p>Do not cross rivers or flooded roads</p></article><article><span class="green">◎</span><p>Follow official updates and instructions</p></article><article><span class="purple">▤</span><p>Report hazards to local authorities</p></article></div></section>
+          <section class="panel important-panel" id="safetyCard"><h3>Important Information</h3><div class="important-grid"><article><span class="blue"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#waves"></use></svg></span><p>Stay away from riverbanks and low-lying areas</p></article><article><span class="yellow"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#warning"></use></svg></span><p>Do not cross rivers or flooded roads</p></article><article><span class="green"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#shield"></use></svg></span><p>Follow official updates and instructions</p></article><article><span class="purple"><svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#phone"></use></svg></span><p>Report hazards to local authorities</p></article></div></section>
         </aside>
       </section>
 
@@ -175,6 +175,6 @@
     </main>
   </div>
   <div class="mobile-overlay" id="mobileOverlay"></div><div class="toast-region" id="toastRegion" aria-live="polite"></div>
-  <script src="/static/app.js?v={{ app_version }}"></script>
+  <script src="/static/app.js?v={{ app_version }}.ui1"></script>
 </body>
 </html>

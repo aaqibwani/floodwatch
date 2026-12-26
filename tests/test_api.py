@@ -50,5 +50,44 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(forecast.get_json()["available"])
 
 
+    def test_station_detail_prefers_newer_official_dashboard_observation(self) -> None:
+        newer_time = server._now()
+        older_time = newer_time - server.timedelta(hours=4)
+        summary = {
+            "id": "2",
+            "observed_at": newer_time.isoformat(),
+            "gauge_value": 0.0,
+            "gauge_unit": "ft",
+            "status": "normal",
+            "live": True,
+        }
+        detail = {
+            "current_value": 18.0,
+            "current_unit": "ft",
+            "observed_at": older_time.isoformat(),
+            "thresholds_verified": True,
+            "threshold_unit": "ft",
+            "fallback": True,
+            "live": False,
+        }
+        result = server._newest_station_reading(detail, summary)
+        self.assertEqual(result["current_value"], 0.0)
+        self.assertEqual(result["observed_at"], newer_time.isoformat())
+        self.assertEqual(result["observation_source"], "river-watch")
+        self.assertTrue(result["live"])
+        self.assertFalse(result["thresholds_verified"])
+
+    def test_live_detail_survives_historical_dashboard_fallback(self) -> None:
+        now = server._now()
+        detail = {"current_value": 12.0, "live": True, "observed_at": now.isoformat(), "status": "normal"}
+        summary = {"gauge_value": 18.0, "fallback": True, "observed_at": now.isoformat(), "status": "warning"}
+        self.assertIs(server._newest_station_reading(detail, summary), detail)
+
+    def test_observation_parser_accepts_24_hour_and_compact_pm(self) -> None:
+        expected = "2026-07-25T16:04:00+05:30"
+        self.assertEqual(server._parse_observation("25 Jul 2026 16:04"), expected)
+        self.assertEqual(server._parse_observation("25 Jul 2026 4:04PM"), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
