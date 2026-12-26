@@ -243,103 +243,254 @@ def _fallback_dashboard(error: str | None = None) -> dict[str, Any]:
     return data
 
 
-def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
-    soup = BeautifulSoup(html, "html.parser")
-    by_id = {str(item["id"]): item for item in FALLBACK["stations"]}
-    stations: list[dict[str, Any]] = []
-    seen: set[str] = set()
-
-    for anchor in soup.find_all("a", href=True):
-        href = anchor.get("href", "")
+def _station_id(href: str) -> str | None:
+    try:
         link = urlparse(href)
         if link.path.rsplit("/", 1)[-1].lower() != "detailspage.aspx":
+            return None
+        ids = [value for key, values in parse_qs(link.query).items() if key.lower() == "id" for value in values]
+    except ValueError:
+        return None
+    return ids[0] if len(ids) == 1 and re.fullmatch(r"[0-9]{1,12}", ids[0]) else None
+
+
+def _river_levels(text: str) -> tuple[float | None, float | None]:
+    # One unambiguous measurement per unit. Do not choose between a level and a threshold.
+    metres = re.findall(r"(?<![\d.])(\d{4}(?:\.\d+)?)\s*m\b", text, re.I)
+    feet = re.findall(r"(?<![\d.])(-?\d+(?:\.\d+)?)\s*(?:feet|ft)\b", text, re.I)
+    return (
+        _safe_float(metres[0]) if len(metres) == 1 else None,
+        _safe_float(feet[0]) if len(feet) == 1 else None,
+    )
+
+
+def _station_row(anchor: Any, station_id: str) -> tuple[str, str | None]:
+    row = anchor.find_parent("tr")
+    if row is None:
+        return "", None
+    row_ids = {_station_id(link["href"]) for link in row.find_all("a", href=True)}
+    if row_ids - {None} != {station_id}:
+        return "", None
+    cells = [_normalise(cell.get_text(" ", strip=True)) for cell in row.find_all("td", recursive=False)]
+    status = next(
+        (label for cell in cells if (label := _extract_official_status(cell)) and label.casefold() == cell.casefold()),
+        None,
+    )
+    # Exclude labelled limit values from the observation.
+    text = " ".join(
+        cell for cell in cells
+        if not re.search(r"(?:warning|danger|highest\s+flood|hfl)\s*(?:level)?\s*[:=]\s*-?\d", cell, re.I)
+    )
+    if len(re.findall(r"\b\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\b", text)) != 1:
+        return "", None
+    if len(re.findall(r"\b\d{1,2}:[0-5]\d(?:\s*[AP]M\b)?", text, re.I)) != 1:
+        return "", None
+    return text, status
+
+
+def _has_river_observation(station: dict[str, Any]) -> bool:
+    return _observation_time(station.get("observed_at")) is not None and (
+        station.get("gauge_value") is not None or station.get("reduced_level_m") is not None
+    )
+
+
+def _parse_river_stations(soup: BeautifulSoup, source_url: str) -> list[dict[str, Any]]:
+    by_id = {str(item["id"]): item for item in FALLBACK["stations"]}
+    stations: dict[str, dict[str, Any]] = {}
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"]
+        station_id = _station_id(href)
+        if station_id is None:
             continue
-        fields = {key.lower(): values for key, values in parse_qs(link.query).items()}
-        station_id = fields.get("id", [None])[0]
-        if not station_id or not re.fullmatch(r"[0-9]{1,12}", station_id) or station_id in seen:
-            continue
-        text = _normalise(" ".join(anchor.stripped_strings))
-        if not text:
-            continue
-        base = json.loads(json.dumps(by_id.get(station_id, {})))
-        date_match = re.search(r"\d{1,2}\s+[A-Za-z]{3}\s+\d{4}", text)
-        metres = re.findall(r"(\d{4}(?:\.\d+)?)\s*m\b", text, re.I)
-        feet = re.findall(r"(-?\d+(?:\.\d+)?)\s*(?:Feet|ft)\b", text, re.I)
-        official_status_found = _extract_official_status(text)
-        cut = len(text)
-        for match in (date_match, re.search(r"\d{4}(?:\.\d+)?\s*m", text)):
-            if match:
-                cut = min(cut, match.start())
+        anchor_text = _normalise(anchor.get_text(" ", strip=True))
+        text, official_status = anchor_text, _extract_official_status(anchor_text)
         observed_at = _parse_observation(text)
-        official_status = official_status_found
+        metres, feet = _river_levels(text)
+        if station_id in by_id and (observed_at is None or metres is None and feet is None):
+            row_text, row_status = _station_row(anchor, station_id)
+            row_time = _parse_observation(row_text)
+            row_metres, row_feet = _river_levels(row_text)
+            if row_time and (row_metres is not None or row_feet is not None):
+                observed_at, metres, feet = row_time, row_metres, row_feet
+                official_status = official_status or row_status
+        base = by_id.get(station_id, {})
+        name = re.split(r"\b\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\b|(?<![\d.])\d{4}(?:\.\d+)?\s*m\b", anchor_text, maxsplit=1)[0].strip()
+        if not observed_at:
+            metres = feet = None
         stale = not _current_observation(observed_at)
-        base.update(
-            {
-                "id": station_id,
-                "name": _normalise(text[:cut]) or base.get("name") or f"Station {station_id}",
-                "reduced_level_m": float(metres[-1]) if metres else None,
-                "gauge_value": float(feet[-1]) if feet else None,
-                "gauge_unit": "ft" if feet else None,
-                "observed_at": observed_at,
-                "official_status": official_status,
-                "status": "no-data" if stale or not (metres or feet) else _status_from_text(official_status),
-                "stale": stale,
-                "detail_url": urljoin(RIVER_URL, href),
-            }
+        current_status = _status_from_text(official_status) if not stale and (metres is not None or feet is not None) else "no-data"
+        row = {
+            **base,
+            "id": station_id,
+            "name": base.get("name") or name or f"Station {station_id}",
+            "reduced_level_m": metres,
+            "gauge_value": feet,
+            "gauge_unit": "ft" if feet is not None else None,
+            "observed_at": observed_at,
+            "official_status": official_status,
+            "status": current_status,
+            "stale": stale,
+            "detail_url": urljoin(source_url, href),
+        }
+        previous = stations.get(station_id)
+        if previous is None or (
+            _has_river_observation(row)
+            and (not _has_river_observation(previous) or row["observed_at"] > previous["observed_at"])
+        ):
+            stations[station_id] = row
+    return list(stations.values())
+
+
+def parse_live_dashboard(html: str) -> list[dict[str, Any]]:
+    return _parse_river_stations(BeautifulSoup(html, "html.parser"), RIVER_URL)
+
+
+class RiverWatchUnavailable(ValueError):
+    """River Watch did not produce a usable observation."""
+
+
+def _river_body_kind(response: requests.Response, soup: BeautifulSoup) -> str | None:
+    if not response.content.strip():
+        return "empty_body"
+    title = _normalise(soup.title.get_text(" ", strip=True)).lower() if soup.title else ""
+    lead = _normalise(soup.get_text(" ", strip=True)[:1600]).lower()
+    if any(word in title for word in ("website closed", "site closed", "site unavailable", "maintenance")) or "website has been permanently closed" in lead:
+        return "publisher_unavailable"
+    if any(word in title for word in ("access denied", "request blocked", "just a moment", "browser verification", "verify you are human", "attention required")) or "verifying you are human" in lead:
+        return "access_interstitial"
+    if response.headers.get("Content-Type", "").split(";", 1)[0].lower() == "application/json":
+        return "unexpected_json"
+    return None
+
+
+def _probe_river_watch(url: str, timeout: float, endpoint: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    probe: dict[str, Any] = {"endpoint": endpoint, "checked_at": _now().isoformat()}
+    stations: list[dict[str, Any]] = []
+    try:
+        response = HTTP.get(url, headers={"Cache-Control": "no-cache"}, timeout=timeout)
+        probe.update(
+            http_status=response.status_code,
+            final_host=urlparse(response.url or url).hostname,
+            redirects=len(response.history),
+            content_type=response.headers.get("Content-Type", "").split(";", 1)[0][:80],
+            body_bytes=len(response.content),
         )
-        stations.append(base)
-        seen.add(station_id)
-    return stations
+        cache_age = response.headers.get("Age", "")
+        if re.fullmatch(r"[0-9]{1,9}", cache_age):
+            probe["cache_age_seconds"] = int(cache_age)
+        if response.status_code == 403:
+            probe["outcome"] = "http_access_denied"
+        elif response.status_code == 429:
+            probe["outcome"] = "http_rate_limit"
+        elif not 200 <= response.status_code < 300:
+            probe["outcome"] = "http_error"
+        else:
+            soup = BeautifulSoup(response.text, "html.parser")
+            page_kind = _river_body_kind(response, soup)
+            if page_kind:
+                probe["outcome"] = page_kind
+            else:
+                link_count = sum(_station_id(a["href"]) is not None for a in soup.find_all("a", href=True))
+                stations = _parse_river_stations(soup, url)
+                observations = [station for station in stations if _has_river_observation(station)]
+                fresh_count = sum(not station["stale"] for station in observations)
+                probe.update(
+                    station_links=link_count,
+                    parsed_stations=len(stations),
+                    usable_observations=len(observations),
+                    fresh_observations=fresh_count,
+                    latest_observation=max((station["observed_at"] for station in observations), default=None),
+                )
+                if fresh_count:
+                    probe["outcome"] = "current_observations"
+                elif observations:
+                    probe["outcome"] = "historical_observations"
+                elif link_count:
+                    probe["outcome"] = "station_observations_unreadable"
+                else:
+                    probe["outcome"] = "station_links_missing"
+                stations = observations
+    except requests.RequestException as exc:
+        probe.update(outcome="request_failed", failure_type=type(exc).__name__)
+    except ValueError as exc:
+        probe.update(outcome="invalid_response", failure_type=type(exc).__name__)
+    logger.info(json.dumps({"event": "river_watch_probe", **probe}))
+    return stations, probe
+
+
+def _river_watch_dashboard(stations: list[dict[str, Any]], source_url: str, probes: list[dict[str, Any]]) -> dict[str, Any]:
+    by_id = {station["id"]: station for station in stations}
+    # Partial coverage must not look like every station is currently reporting.
+    for saved in FALLBACK["stations"]:
+        station_id = str(saved["id"])
+        if station_id not in by_id:
+            by_id[station_id] = {
+                **{key: saved.get(key) for key in ("name", "river", "district", "latitude", "longitude", "detail_url")},
+                "id": station_id,
+                "observed_at": None,
+                "gauge_value": None,
+                "gauge_unit": None,
+                "reduced_level_m": None,
+                "official_status": None,
+                "status": "no-data",
+                "stale": True,
+            }
+    coverage = list(by_id.values())
+    status_counts: dict[str, int] = defaultdict(int)
+    for row in coverage:
+        status_counts[row["status"]] += 1
+    unknown = [str(row["name"]) for row in stations if _status_from_text(row.get("official_status")) == "no-data"]
+    stale = sum(row["stale"] for row in stations)
+    fresh = len(stations) - stale
+    return {
+        "stations": coverage,
+        "live": fresh > 0,
+        "fallback": False,
+        "stale": fresh == 0,
+        "retrieved_at": _now().isoformat(),
+        "source_updated_at": max(row["observed_at"] for row in stations),
+        "source_name": FALLBACK.get("source_name", "J&K Flood Early Warning System"),
+        "source_url": source_url,
+        "coverage_note": FALLBACK.get("coverage_note"),
+        "data_quality": {
+            "station_count": len(coverage),
+            "fresh_station_count": fresh,
+            "max_observation_age_seconds": RIVER_MAX_OBSERVATION_AGE_SECONDS,
+            "stale_station_count": stale,
+            "missing_observation_count": len(coverage) - len(stations),
+            "status_counts": dict(status_counts),
+            "unknown_status_stations": unknown,
+            "parser_ok": not unknown,
+            "river_watch_probes": probes,
+        },
+    }
 
 
 def load_dashboard() -> dict[str, Any]:
     if os.getenv("DATA_MODE", "live").lower() == "fixture":
         return _fallback_dashboard("Fixture mode")
-    response = HTTP.get(
-        RIVER_URL,
-        headers={"Cache-Control": "no-cache"},
-        timeout=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18")),
-    )
-    response.raise_for_status()
-    stations = parse_live_dashboard(response.text)
-    if len(stations) < 3:
-        raise ValueError("The upstream River Watch page did not return a complete station list")
-    status_counts: dict[str, int] = defaultdict(int)
-    unknown_statuses: list[str] = []
-    fresh = 0
-    stale = 0
-    missing = 0
-    for station in stations:
-        status_counts[station.get("status", "no-data")] += 1
-        if not station.get("observed_at") or (station.get("gauge_value") is None and station.get("reduced_level_m") is None):
-            missing += 1
-        elif station.get("stale"):
-            stale += 1
-        else:
-            fresh += 1
-        if _status_from_text(station.get("official_status")) == "no-data":
-            unknown_statuses.append(str(station.get("name") or station.get("id")))
-    return {
-        "stations": stations,
-        "live": fresh > 0,
-        "fallback": False,
-        "stale": fresh == 0,
-        "retrieved_at": _now().isoformat(),
-        "source_updated_at": max((station.get("observed_at") or "" for station in stations), default=None),
-        "source_name": FALLBACK.get("source_name", "J&K Flood Early Warning System"),
-        "source_url": RIVER_URL,
-        "coverage_note": FALLBACK.get("coverage_note"),
-        "data_quality": {
-            "station_count": len(stations),
-            "fresh_station_count": fresh,
-            "max_observation_age_seconds": RIVER_MAX_OBSERVATION_AGE_SECONDS,
-            "stale_station_count": stale,
-            "missing_observation_count": missing,
-            "status_counts": dict(status_counts),
-            "unknown_status_stations": unknown_statuses,
-            "parser_ok": not unknown_statuses,
-        },
-    }
+    timeout = float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "18"))
+    started = time.monotonic()
+    primary, report = _probe_river_watch(RIVER_URL, timeout, "river_watch")
+    probes = [report]
+    selected, source_url = primary, RIVER_URL
+    parts = urlparse(RIVER_URL)
+    if (
+        parts.scheme == "https"
+        and parts.hostname in {"kashmirfloodwatch.com", "www.kashmirfloodwatch.com"}
+        and parts.path.lower() == "/riverwatch.aspx"
+        and report["outcome"] in {"station_links_missing", "station_observations_unreadable", "historical_observations", "empty_body"}
+        and time.monotonic() - started < 8
+    ):
+        extra_url = urljoin(RIVER_URL, "/StationAboveDangerLevel.aspx")
+        alternate, extra_report = _probe_river_watch(extra_url, min(timeout, 5), "station_alerts")
+        probes.append(extra_report)
+        if extra_report["outcome"] == "current_observations":
+            selected, source_url = alternate, extra_url
+    CACHE.set("river_watch_probes", 0, probes)
+    if not selected:
+        raise RiverWatchUnavailable(report["outcome"])
+    return _river_watch_dashboard(selected, source_url, probes)
 
 
 def get_dashboard(force: bool = False) -> dict[str, Any]:
@@ -353,8 +504,13 @@ def get_dashboard(force: bool = False) -> dict[str, Any]:
         DASHBOARD_LAST_ATTEMPT = now
         try:
             dashboard = load_dashboard()
+            previous_time = _observation_time(previous.get("source_updated_at")) if previous else None
+            received_time = _observation_time(dashboard.get("source_updated_at"))
+            if not dashboard.get("live") and previous_time and received_time and received_time < previous_time:
+                raise RiverWatchUnavailable("upstream_observations_older_than_cache")
         except (requests.RequestException, ValueError) as exc:
-            error = f"River source unavailable ({type(exc).__name__})"
+            reason = str(exc) if isinstance(exc, RiverWatchUnavailable) else type(exc).__name__
+            error = f"River source unavailable ({reason})"
             logger.warning(json.dumps({"event": "river_source_unavailable", "error_type": type(exc).__name__}))
             dashboard = previous or _fallback_dashboard(error)
             quality = dict(dashboard.get("data_quality", {}))
@@ -955,6 +1111,7 @@ def api_health() -> Response:
             "status": "ok",
             "river_source_live": bool(dashboard.get("live")),
             "river_source_fallback": bool(dashboard.get("fallback")),
+            "river_watch_probes": CACHE.get("river_watch_probes")[1] or [],
             "weather_provider": "Open-Meteo",
             "forecast_provider": "Google Flood Forecasting API when configured; otherwise trend-based outlook",
             "release_provider_configured": bool(os.getenv("RESERVOIR_FEED_URL")),

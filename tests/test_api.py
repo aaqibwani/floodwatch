@@ -89,5 +89,88 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(server._parse_observation("25 Jul 2026 4:04PM"), expected)
 
 
+    @staticmethod
+    def river_page(body, url="https://kashmirfloodwatch.com/RiverWatch.aspx", status=200):
+        response = server.requests.Response()
+        response.url = url
+        response.status_code = status
+        response.headers["Content-Type"] = "text/html; charset=utf-8"
+        response.encoding = "utf-8"
+        response._content = body.encode("utf-8")
+        return response
+
+    def test_fresh_partial_listing_keeps_missing_gauges_unknown(self) -> None:
+        endpoint = "https://kashmirfloodwatch.com/RiverWatch.aspx"
+        sample = '<a href="DetailsPage.aspx?id=1">Sangam 1590.826 m 26 Dec 2026 17:00 Below Warning Level</a>'
+        now = server.datetime(2026, 12, 26, 17, 10, tzinfo=server.IST)
+        with patch.dict(os.environ, {"DATA_MODE": "live"}), patch.object(
+            server, "RIVER_URL", endpoint
+        ), patch.object(server, "_now", return_value=now), patch.object(
+            server.HTTP, "get", return_value=self.river_page(sample)
+        ) as fetch:
+            response = self.client.get("/api/dashboard")
+        self.assertEqual(response.status_code, 200)
+        dashboard = response.get_json()
+        self.assertTrue(dashboard["live"])
+        self.assertFalse(dashboard["fallback"])
+        self.assertEqual(dashboard["data_quality"]["fresh_station_count"], 1)
+        by_id = {station["id"]: station for station in dashboard["stations"]}
+        self.assertEqual(by_id["1"]["status"], "normal")
+        self.assertIsNone(by_id["2"]["observed_at"])
+        self.assertIsNone(by_id["2"]["reduced_level_m"])
+        self.assertEqual(by_id["2"]["status"], "no-data")
+        fetch.assert_called_once()
+
+    def test_same_network_alert_page_can_supply_current_table_rows(self) -> None:
+        endpoint = "https://kashmirfloodwatch.com/RiverWatch.aspx"
+        alternative = "https://kashmirfloodwatch.com/StationAboveDangerLevel.aspx"
+        html = (
+            '<table><tr><td><a href="DetailsPage.aspx?id=1">Sangam</a></td>'
+            '<td>1590.826 m</td><td>0.00 ft</td><td>26 Dec 2026</td>'
+            '<td>17:00</td><td>Below Warning Level</td></tr></table>'
+        )
+        now = server.datetime(2026, 12, 26, 17, 10, tzinfo=server.IST)
+        with patch.dict(os.environ, {"DATA_MODE": "live"}), patch.object(
+            server, "RIVER_URL", endpoint
+        ), patch.object(server, "_now", return_value=now), patch.object(
+            server.HTTP, "get", side_effect=[self.river_page(""), self.river_page(html, alternative)]
+        ):
+            dashboard = self.client.get("/api/dashboard").get_json()
+            health = self.client.get("/api/health").get_json()
+        self.assertTrue(dashboard["live"])
+        self.assertEqual(dashboard["source_url"], alternative)
+        self.assertEqual(dashboard["stations"][0]["gauge_value"], 0.0)
+        self.assertEqual([probe["outcome"] for probe in health["river_watch_probes"]],
+                         ["empty_body", "current_observations"])
+
+    def test_challenge_page_is_classified_without_alternate_request(self) -> None:
+        endpoint = "https://kashmirfloodwatch.com/RiverWatch.aspx"
+        html = "<html><title>Just a moment...</title><body>private response marker</body></html>"
+        with patch.dict(os.environ, {"DATA_MODE": "live"}), patch.object(
+            server, "RIVER_URL", endpoint
+        ), patch.object(server.HTTP, "get", return_value=self.river_page(html)) as fetch:
+            dashboard = self.client.get("/api/dashboard").get_json()
+            health = self.client.get("/api/health").get_json()
+        self.assertTrue(dashboard["fallback"])
+        self.assertFalse(dashboard["live"])
+        self.assertIn("access_interstitial", dashboard["error"])
+        probe = health["river_watch_probes"][0]
+        self.assertEqual(probe["http_status"], 200)
+        self.assertEqual(probe["outcome"], "access_interstitial")
+        self.assertNotIn("private response marker", str(probe))
+        fetch.assert_called_once()
+
+    def test_observation_in_shared_row_is_not_assigned_to_two_stations(self) -> None:
+        html = (
+            '<table><tr><td><a href="DetailsPage.aspx?id=1">Sangam</a></td>'
+            '<td><a href="DetailsPage.aspx?id=2">Pampore</a></td>'
+            '<td>1590.826 m</td><td>26 Dec 2026</td><td>17:00</td></tr></table>'
+        )
+        stations = server.parse_live_dashboard(html)
+        self.assertEqual(len(stations), 2)
+        self.assertTrue(all(station["observed_at"] is None for station in stations))
+        self.assertTrue(all(station["reduced_level_m"] is None for station in stations))
+
+
 if __name__ == "__main__":
     unittest.main()
