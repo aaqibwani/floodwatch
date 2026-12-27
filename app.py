@@ -25,8 +25,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "data" / "fallback_snapshot.json"
 IST = timezone(timedelta(hours=5, minutes=30))
-RIVER_URL = os.getenv("RIVER_SOURCE_URL") or "https://kashmirfloodwatch.com/RiverWatch.aspx"
-DETAIL_URL = os.getenv("RIVER_DETAIL_URL") or "https://kashmirfloodwatch.com/DetailsPage.aspx?id={}"
+RIVER_URL = os.getenv("RIVER_SOURCE_URL") or "https://kashmirfloodwatch.jk.gov.in/Site/RiverWatch.aspx"
+DETAIL_URL = os.getenv("RIVER_DETAIL_URL") or "https://kashmirfloodwatch.jk.gov.in/Site/DetailsPage.aspx?id={}"
 WEATHER_URL = os.getenv("WEATHER_SOURCE_URL", "https://api.open-meteo.com/v1/forecast")
 GOOGLE_FLOOD_URL = "https://floodforecasting.googleapis.com/v1/gauges:queryGaugeForecasts"
 APP_VERSION = os.getenv("APP_VERSION", "2.1.0")
