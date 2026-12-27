@@ -9,7 +9,7 @@ import statistics
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -76,8 +76,9 @@ HTTP = _session()
 
 
 class StaleCache:
-    def __init__(self) -> None:
-        self._values: dict[str, tuple[float, Any]] = {}
+    def __init__(self, max_entries: int = 256) -> None:
+        self._values: OrderedDict[str, tuple[float, Any]] = OrderedDict()
+        self._max_entries = max(16, max_entries)
         self._lock = threading.Lock()
 
     def get(self, key: str) -> tuple[bool, Any | None]:
@@ -86,11 +87,16 @@ class StaleCache:
             item = self._values.get(key)
             if not item:
                 return False, None
+            self._values.move_to_end(key)
             return item[0] > now, item[1]
 
     def set(self, key: str, ttl: int, value: Any) -> Any:
         with self._lock:
+            if key in self._values:
+                self._values.move_to_end(key)
             self._values[key] = (time.time() + ttl, value)
+            while len(self._values) > self._max_entries:
+                self._values.popitem(last=False)
         return value
 
     def delete(self, key: str) -> None:
@@ -993,6 +999,10 @@ def before_request() -> Response | None:
     if request.path.startswith("/api/"):
         key = request.remote_addr or "unknown"
         now = time.time()
+        if len(REQUEST_COUNTS) > 1000:
+            stale_keys = [ip for ip, entries in REQUEST_COUNTS.items() if not entries or entries[-1] < now - 60]
+            for ip in stale_keys:
+                REQUEST_COUNTS.pop(ip, None)
         bucket = REQUEST_COUNTS[key]
         while bucket and bucket[0] < now - 60:
             bucket.popleft()
@@ -1063,10 +1073,11 @@ def api_station(station_id: str) -> tuple[Response, int] | Response:
     except KeyError:
         return jsonify({"error": "Station not found"}), 404
     except Exception as exc:
+        logger.warning(json.dumps({"event": "station_detail_error", "station_id": station_id, "error_type": type(exc).__name__}))
         station = get_station_summary(station_id)
         if not station:
             return jsonify({"error": "Station not found"}), 404
-        return jsonify(generic_detail(station, f"{type(exc).__name__}: {exc}"))
+        return jsonify(generic_detail(station, f"Station detail unavailable ({type(exc).__name__})"))
 
 
 @app.get("/api/weather")
@@ -1084,7 +1095,8 @@ def api_weather() -> tuple[Response, int] | Response:
     try:
         return jsonify(CACHE.load(key, int(os.getenv("WEATHER_CACHE_TTL_SECONDS", "600")), lambda: load_weather(lat, lon), allow_stale=True))
     except Exception as exc:
-        return jsonify({"live": False, "fallback": False, "unavailable": True, "error": f"{type(exc).__name__}: {exc}", "hourly": [], "current": {}, "retrieved_at": _now().isoformat()}), 503
+        logger.warning(json.dumps({"event": "weather_source_unavailable", "error_type": type(exc).__name__}))
+        return jsonify({"live": False, "fallback": False, "unavailable": True, "error": f"Weather source unavailable ({type(exc).__name__})", "hourly": [], "current": {}, "retrieved_at": _now().isoformat()}), 503
 
 
 @app.get("/api/forecast/<station_id>")
@@ -1100,7 +1112,8 @@ def api_releases() -> Response:
     try:
         return jsonify(CACHE.load("releases", int(os.getenv("RELEASE_CACHE_TTL_SECONDS", "900")), load_releases, allow_stale=True))
     except Exception as exc:
-        return jsonify({"configured": True, "live": False, "items": [], "error": f"{type(exc).__name__}: {exc}"})
+        logger.warning(json.dumps({"event": "release_source_unavailable", "error_type": type(exc).__name__}))
+        return jsonify({"configured": True, "live": False, "items": [], "error": f"Release feed unavailable ({type(exc).__name__})"})
 
 
 @app.get("/api/health")

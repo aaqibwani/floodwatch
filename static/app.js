@@ -10,6 +10,11 @@
     extreme: { label: 'Very High Risk', rank: 3, icon: '≈', color: '#ff3d4d' },
     'no-data': { label: 'No Data', rank: -1, icon: '·', color: '#72879c' }
   };
+  const loadFollowed = () => {
+    try { return new Set(JSON.parse(localStorage.getItem('floodwatch.followed') || '[]').map(String)); }
+    catch { return new Set(); }
+  };
+
   const state = {
     dashboard: null,
     selectedId: '2',
@@ -19,7 +24,9 @@
     search: '',
     stationSearch: '',
     refreshSeconds: 180,
-    loading: false
+    loading: false,
+    mapZoom: 1,
+    followed: loadFollowed()
   };
 
   const svgIcon = name => `<svg class="fw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/icons.svg#${name}"></use></svg>`;
@@ -392,6 +399,9 @@
     renderTrendChart(detail);
     renderMap();
     renderStationTable();
+    const isFollowed = state.followed.has(String(detail.id ?? state.selectedId));
+    $('followStation').classList.toggle('active', isFollowed);
+    $('followStation').setAttribute('aria-pressed', String(isFollowed));
   }
 
   async function loadForecast(id, detail, version) {
@@ -529,6 +539,30 @@
     }
   }
 
+  function applyMapZoom() {
+    const scale = `scale(${state.mapZoom})`;
+    const art = document.querySelector('#map .map-art');
+    if (art) art.style.transform = scale;
+    $('stationMarkerLayer').style.transform = scale;
+  }
+
+  function toggleFollowStation() {
+    const id = String(state.selectedDetail?.id ?? state.selectedId ?? '');
+    if (!id) return;
+    const name = state.selectedDetail?.name || 'The station';
+    if (state.followed.has(id)) {
+      state.followed.delete(id);
+      showToast('Station unfollowed', `${name} was removed from your watchlist.`);
+    } else {
+      state.followed.add(id);
+      showToast('Station followed', `${name} was added to your watchlist.`);
+    }
+    try { localStorage.setItem('floodwatch.followed', JSON.stringify([...state.followed])); } catch {}
+    const isFollowed = state.followed.has(id);
+    $('followStation').classList.toggle('active', isFollowed);
+    $('followStation').setAttribute('aria-pressed', String(isFollowed));
+  }
+
   function bindEvents() {
     $('filterToggle').addEventListener('click', () => $('filterDrawer').classList.toggle('hidden'));
     $('districtFilter').addEventListener('change', event => { state.district = event.target.value; renderMap(); });
@@ -539,7 +573,10 @@
     $('refreshButton').addEventListener('click', () => loadDashboard(true));
     $('refreshWeather').addEventListener('click', () => { const detail = state.selectedDetail; if (detail) loadWeather(detail.latitude, detail.longitude, detail.name); });
     $('viewAllAlerts').addEventListener('click', () => { state.status = 'warning'; $('statusFilter').value = 'warning'; renderMap(); $('mapCard').scrollIntoView({ behavior: 'smooth' }); });
-    $('followStation').addEventListener('click', () => showToast('Station followed', `${state.selectedDetail?.name || 'The station'} was added to this browser session's watchlist.`));
+    $('followStation').addEventListener('click', toggleFollowStation);
+    $('mapZoomIn').addEventListener('click', () => { state.mapZoom = clamp(Number((state.mapZoom + 0.2).toFixed(2)), 1, 2.2); applyMapZoom(); });
+    $('mapZoomOut').addEventListener('click', () => { state.mapZoom = clamp(Number((state.mapZoom - 0.2).toFixed(2)), 1, 2.2); applyMapZoom(); });
+    $('mapZoomReset').addEventListener('click', () => { state.mapZoom = 1; applyMapZoom(); });
     $('themeButton').addEventListener('click', () => { const root = document.documentElement; root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; });
     $('menuButton').addEventListener('click', () => { $('sidebar').classList.add('open'); $('mobileOverlay').classList.add('open'); });
     $('mobileOverlay').addEventListener('click', () => { $('sidebar').classList.remove('open'); $('mobileOverlay').classList.remove('open'); });
@@ -557,6 +594,23 @@
     tick();
     setInterval(tick, 1000);
   }
+
+  window.FloodWatch = {
+    setRiverLevel(level, oneHourChange) {
+      const base = state.selectedDetail || { id: state.selectedId, name: 'Demo Station', current_unit: 'ft', threshold_unit: 'ft', live: true, observed_at: new Date().toISOString() };
+      const value = finiteOrNull(level);
+      const updated = {
+        ...base,
+        current_value: value ?? base.current_value,
+        trend_1h: oneHourChange !== undefined ? finiteOrNull(oneHourChange) : base.trend_1h,
+        live: true,
+        stale: false,
+        fallback: false,
+        observed_at: new Date().toISOString()
+      };
+      renderDetail(updated);
+    }
+  };
 
   bindEvents();
   startClock();

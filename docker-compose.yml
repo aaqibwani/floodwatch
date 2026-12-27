@@ -10,4 +10,6 @@ services:
       DETAIL_CACHE_TTL_SECONDS: "${DETAIL_CACHE_TTL_SECONDS:-300}"
       UPSTREAM_TIMEOUT_SECONDS: "${UPSTREAM_TIMEOUT_SECONDS:-20}"
       APP_CONTACT: "${APP_CONTACT:-ops@example.org}"
+      SECURITY_CONTACT: "${SECURITY_CONTACT:-security@example.org}"
+      PRODUCTION_MODE: "${PRODUCTION_MODE:-true}"
     restart: unless-stopped

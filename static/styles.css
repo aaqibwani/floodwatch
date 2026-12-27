@@ -138,7 +138,9 @@ html[data-theme="light"] .panel, html[data-theme="light"] .metric-card { backgro
 .map-legend b { margin-bottom: 2px; text-transform: uppercase; }
 .map-legend span { display: flex; align-items: center; gap: 7px; color: #c4d1dd; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #73869b; }.dot.normal { background: var(--green); }.dot.warning { background: var(--yellow); }.dot.danger { background: var(--orange); }.dot.extreme { background: var(--red); }
-.station-marker-layer { position: absolute; inset: 0; z-index: 2; }
+.station-marker-layer { position: absolute; inset: 0; z-index: 2; transition: transform .2s ease; transform-origin: center center; }
+.map-art { transition: transform .2s ease; transform-origin: center center; }
+.icon-button.active { color: var(--yellow); border-color: rgba(255,191,24,.45); background: rgba(255,191,24,.12); }
 .station-marker { position: absolute; transform: translate(-50%,-50%); width: 18px; height: 18px; border: 3px solid #071727; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px currentColor, 0 0 16px currentColor; color: var(--green); }
 .station-marker.warning { background: var(--yellow); color: var(--yellow); }.station-marker.danger { background: var(--orange); color: var(--orange); }.station-marker.extreme { background: var(--red); color: var(--red); }
 .station-marker.selected { width: 24px; height: 24px; border-width: 4px; }

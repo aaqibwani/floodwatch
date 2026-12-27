@@ -171,6 +171,37 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(all(station["observed_at"] is None for station in stations))
         self.assertTrue(all(station["reduced_level_m"] is None for station in stations))
 
+    def test_stale_cache_evicts_oldest_entries_when_full(self) -> None:
+        cache = server.StaleCache(max_entries=16)
+        for index in range(20):
+            cache.set(f"k{index}", 60, index)
+        self.assertEqual(len(cache._values), 16)
+        self.assertFalse(cache.get("k0")[0])
+        self.assertIsNone(cache.get("k0")[1])
+        self.assertEqual(cache.get("k19"), (True, 19))
+
+    def test_weather_and_releases_sanitize_upstream_errors(self) -> None:
+        with patch.dict(os.environ, {"DATA_MODE": "live", "RESERVOIR_FEED_URL": "https://secret.example.test/feed"}), patch.object(
+            server.HTTP, "get", side_effect=ConnectionError("internal-upstream-host-leaked")
+        ):
+            weather = self.client.get("/api/weather?lat=34.0&lon=74.9")
+            releases = self.client.get("/api/releases")
+        self.assertEqual(weather.status_code, 503)
+        self.assertNotIn("internal-upstream-host-leaked", weather.get_json()["error"])
+        self.assertIn("ConnectionError", weather.get_json()["error"])
+        self.assertEqual(releases.status_code, 200)
+        self.assertNotIn("internal-upstream-host-leaked", releases.get_json()["error"])
+        self.assertIn("ConnectionError", releases.get_json()["error"])
+
+    def test_frontend_exposes_floodwatch_api_and_has_no_question_placeholders(self) -> None:
+        root = self.client.get("/")
+        self.assertNotIn(b"???", root.data)
+        self.assertIn(b'id="mapZoomIn"', root.data)
+        javascript = self.client.get("/static/app.js")
+        self.addCleanup(javascript.close)
+        self.assertIn(b"window.FloodWatch", javascript.data)
+        self.assertIn(b"setRiverLevel", javascript.data)
+
 
 if __name__ == "__main__":
     unittest.main()
